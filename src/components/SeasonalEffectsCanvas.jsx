@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react'
 import { useSeason } from '../context/DarkModeContext'
 
 const LEAF_COLORS = ['#d97706', '#b45309', '#dc2626', '#ea580c', '#ca8a04', '#9a3412']
-const SURFACE_SELECTOR = '.card, .card-clay, .btn-primary, .btn-secondary, .input'
+const CARD_SELECTOR = '.card, .card-clay'
+const EXCLUDED_TAGS = new Set(['BUTTON', 'A', 'INPUT', 'SELECT', 'TEXTAREA'])
 const BIN_WIDTH = 6
-const MAX_BOTTOM_HEIGHT = 30
-const MAX_CARD_HEIGHT = 11
+const MAX_BOTTOM_HEIGHT = 32
+const MAX_CARD_HEIGHT = 12
 const PUFF_POOL_SIZE = 160
 
 function windNoise(t, seed) {
@@ -16,7 +17,6 @@ function windNoise(t, seed) {
   )
 }
 
-// Pre-render a soft feathered radial-gradient sprite onto an offscreen canvas
 function createSoftSprite(size, innerAlpha) {
   const c = document.createElement('canvas')
   c.width = c.height = size
@@ -47,7 +47,6 @@ function drawLeaf(ctx, x, y, size, rotation, scaleX, color, opacity) {
   ctx.bezierCurveTo(size * 0.95, -size * 0.25, size * 0.85, size * 0.55, 0, size)
   ctx.closePath()
   ctx.fill()
-
   ctx.strokeStyle = 'rgba(55, 18, 4, 0.4)'
   ctx.lineWidth = 0.7
   ctx.beginPath()
@@ -63,81 +62,123 @@ function relaxHeightmap(bins) {
   }
 }
 
-// Smooth bottom viewport snow drift
-function drawBottomSnowPile(ctx, width, baseY, bins, scale, opacity) {
+// Pre-seed a soft, rolling 12–22px snow bank immediately on Winter activation
+function createSeededBottomBins(width) {
+  const count = Math.ceil(width / BIN_WIDTH) + 1
+  return Array.from({ length: count }, (_, i) => {
+    const t = i / Math.max(1, count - 1)
+    return (
+      15 +
+      Math.sin(t * Math.PI * 3.5 + 0.4) * 4 +
+      Math.sin(t * Math.PI * 9.0 + 1.2) * 2.2
+    )
+  })
+}
+
+// High-contrast bottom viewport snow drift rendered strictly in CSS pixel coords
+function drawBottomSnowPile(ctx, vw, vh, bins, scale, opacity) {
   if (opacity <= 0.01 || scale <= 0.01) return
-  if (!bins.some((v) => v > 0.2)) return
   relaxHeightmap(bins)
 
-  const grad = ctx.createLinearGradient(0, baseY - MAX_BOTTOM_HEIGHT * scale, 0, baseY + 2)
-  grad.addColorStop(0, `rgba(255, 255, 255, ${0.96 * opacity})`)
-  grad.addColorStop(0.6, `rgba(226, 232, 240, ${0.92 * opacity})`)
-  grad.addColorStop(1, `rgba(218, 228, 240, ${0.86 * opacity})`)
-
   ctx.save()
-  ctx.fillStyle = grad
+  ctx.shadowColor = `rgba(148, 163, 184, ${0.35 * opacity})`
+  ctx.shadowBlur = 10
+  ctx.shadowOffsetY = -2
+
   ctx.beginPath()
-  ctx.moveTo(0, baseY + 4)
+  ctx.moveTo(0, vh + 2)
   for (let i = 0; i < bins.length; i++) {
     const x = i * BIN_WIDTH
-    const y = baseY - bins[i] * scale
+    const y = vh - bins[i] * scale
     if (i === 0) ctx.lineTo(x, y)
     else {
       const px = (i - 1) * BIN_WIDTH
-      const py = baseY - bins[i - 1] * scale
+      const py = vh - bins[i - 1] * scale
       ctx.quadraticCurveTo(px, py, (px + x) * 0.5, (py + y) * 0.5)
     }
   }
-  ctx.lineTo(width, baseY + 4)
+  ctx.lineTo(vw, vh + 2)
   ctx.closePath()
+  ctx.fillStyle = `rgba(248, 250, 252, ${0.96 * opacity})`
   ctx.fill()
+
+  // Crisp bright white 2px top rim highlight
+  ctx.shadowBlur = 0
+  ctx.shadowOffsetY = 0
+  ctx.beginPath()
+  for (let i = 0; i < bins.length; i++) {
+    const x = i * BIN_WIDTH
+    const y = vh - bins[i] * scale
+    if (i === 0) ctx.moveTo(x, y)
+    else {
+      const px = (i - 1) * BIN_WIDTH
+      const py = vh - bins[i - 1] * scale
+      ctx.quadraticCurveTo(px, py, (px + x) * 0.5, (py + y) * 0.5)
+    }
+  }
+  ctx.strokeStyle = `rgba(255, 255, 255, ${opacity})`
+  ctx.lineWidth = 2
+  ctx.stroke()
   ctx.restore()
 }
 
-// Exact Bezier-contoured snow cap hugging card borderTopLeftRadius & borderTopRightRadius
-function drawCardSnowCap(ctx, rect, rL, rR, avgHeight, scale, opacity) {
-  const h = avgHeight * scale
-  if (h < 0.8 || opacity <= 0.01) return
-
+// Snow cap drawn STRICTLY ABOVE rect.top, hugging outer border-radius arcs
+function drawCardSnowCap(ctx, rect, rL, rR, bins, scale, opacity) {
+  if (scale <= 0.01 || opacity <= 0.01) return
   const x = rect.left
   const y = rect.top
   const w = rect.width
   const cL = Math.min(rL, w / 2, rect.height / 2)
   const cR = Math.min(rR, w / 2, rect.height / 2)
 
-  const grad = ctx.createLinearGradient(0, y - h, 0, y + Math.max(cL, cR) + 1)
-  grad.addColorStop(0, `rgba(255, 255, 255, ${0.98 * opacity})`)
-  grad.addColorStop(1, `rgba(218, 228, 240, ${0.95 * opacity})`)
-
   ctx.save()
-  ctx.shadowColor = `rgba(15, 23, 42, ${0.14 * opacity})`
-  ctx.shadowBlur = 2
+  ctx.shadowColor = `rgba(15, 23, 42, ${0.16 * opacity})`
+  ctx.shadowBlur = 4
   ctx.shadowOffsetY = 2
-  ctx.fillStyle = grad
 
   ctx.beginPath()
-  // Start right where the top-left curve begins on the left edge
+  // Start on left vertical edge where the outer top-left corner curve ends
   ctx.moveTo(x, y + cL)
-  // Follow the exact top-left corner arc
   if (cL > 0) ctx.arcTo(x, y, x + cL, y, cL)
   else ctx.lineTo(x, y)
-  // Across the top edge to the top-right curve start
+
+  // Trace straight along outer top border rect.top
   ctx.lineTo(x + w - cR, y)
-  // Follow the exact top-right corner arc
   if (cR > 0) ctx.arcTo(x + w, y, x + w, y + cR, cR)
   else ctx.lineTo(x + w, y)
-  // Cubic Bezier dome crest tapering cleanly down to 0px at both curved corners
-  ctx.bezierCurveTo(
-    x + w - cR * 0.45,
-    y - h * 0.95,
-    x + cL * 0.45,
-    y - h * 0.95,
-    x,
-    y + cL
-  )
+
+  // Return right-to-left ABOVE rect.top using the per-card heightmap
+  for (let i = bins.length - 1; i >= 0; i--) {
+    const px = x + (i / (bins.length - 1)) * w
+    const dx = px - x
+    let cornerTaper = 1
+    if (cL > 0 && dx < cL) cornerTaper = Math.sin((dx / cL) * Math.PI * 0.5)
+    else if (cR > 0 && w - dx < cR) cornerTaper = Math.sin(((w - dx) / cR) * Math.PI * 0.5)
+    const py = y - bins[i] * scale * cornerTaper
+    ctx.lineTo(px, py)
+  }
   ctx.closePath()
+
+  const grad = ctx.createLinearGradient(0, y - MAX_CARD_HEIGHT * scale, 0, y + 4)
+  grad.addColorStop(0, `rgba(255, 255, 255, ${0.98 * opacity})`)
+  grad.addColorStop(1, `rgba(226, 232, 240, ${0.95 * opacity})`)
+  ctx.fillStyle = grad
   ctx.fill()
   ctx.restore()
+}
+
+// Strict structural card filter (excludes buttons, links, inputs, nav/header items)
+function isEligibleCard(el) {
+  if (EXCLUDED_TAGS.has(el.tagName)) return false
+  if (el.getAttribute('role') === 'button') return false
+  if (el.closest('nav, header')) return false
+  const rect = el.getBoundingClientRect()
+  if (rect.width < 180 || rect.height < 80) return false
+  if (rect.bottom < 0 || rect.top > window.innerHeight) return false
+  const st = getComputedStyle(el)
+  const hasBg = st.backgroundColor && st.backgroundColor !== 'transparent' && st.backgroundColor !== 'rgba(0, 0, 0, 0)'
+  const hasBorder = parseFloat(st.borderTopWidth) > 0
+  return hasBg || hasBorder
 }
 
 export default function SeasonalEffectsCanvas() {
@@ -181,63 +222,72 @@ export default function SeasonalEffectsCanvas() {
     const ctx = canvas.getContext('2d')
     const isWinter = activeSeason === 'winter'
 
-    // Pre-rendered soft feathered snowflake & powder puff sprites
     const farSprite = createSoftSprite(16, 1)
     const midSprite = createSoftSprite(20, 1)
     const bokehSprite = createSoftSprite(32, 0.9)
     const puffSprite = createSoftSprite(24, 0.85)
 
+    let vw = window.innerWidth
+    let vh = window.innerHeight
     let rafId = null
     let paused = false
     let dirtySurfaces = true
     let time = 0
 
+    // DPR-safe canvas sizing so bottom drift stays anchored to CSS window.innerHeight
     const resize = () => {
-      canvas.width = window.innerWidth
-      canvas.height = window.innerHeight
+      const dpr = window.devicePixelRatio || 1
+      vw = window.innerWidth
+      vh = window.innerHeight
+      canvas.width = Math.floor(vw * dpr)
+      canvas.height = Math.floor(vh * dpr)
+      canvas.style.width = `${vw}px`
+      canvas.style.height = `${vh}px`
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       dirtySurfaces = true
     }
     resize()
 
-    let bottomBins = new Array(Math.ceil(window.innerWidth / BIN_WIDTH)).fill(0)
+    let bottomBins = isWinter
+      ? createSeededBottomBins(vw)
+      : new Array(Math.ceil(vw / BIN_WIDTH) + 1).fill(0)
+
     const surfaceMap = new WeakMap()
-    const hoverBound = new WeakSet()
     let surfaces = []
 
     const refreshSurfaces = () => {
       const next = []
-      document.querySelectorAll(SURFACE_SELECTOR).forEach((el) => {
+      document.querySelectorAll(CARD_SELECTOR).forEach((el) => {
+        if (!isEligibleCard(el)) return
         const rect = el.getBoundingClientRect()
-        if (rect.width < 48 || rect.height < 22 || rect.bottom < 0 || rect.top > window.innerHeight) return
-        const style = getComputedStyle(el)
-        const rL = parseFloat(style.borderTopLeftRadius) || 0
-        const rR = parseFloat(style.borderTopRightRadius) || 0
-        let entry = surfaceMap.get(el)
-        if (!entry) {
-          entry = { fill: 0 }
-          surfaceMap.set(el, entry)
-        }
-        if (isWinter && !hoverBound.has(el)) {
-          hoverBound.add(el)
-          el.addEventListener('mouseenter', () => {
-            const r = el.getBoundingClientRect()
-            spawnPowderPuff(r.left + r.width * (0.25 + Math.random() * 0.5), r.top, 2)
+        const st = getComputedStyle(el)
+        const rL = parseFloat(st.borderTopLeftRadius) || 0
+        const rR = parseFloat(st.borderTopRightRadius) || 0
+        let bins = surfaceMap.get(el)
+        if (!bins) {
+          // Pre-seed a gentle 5–8px snow ridge on eligible cards
+          const count = 20
+          bins = Array.from({ length: count }, (_, i) => {
+            const t = i / (count - 1)
+            return isWinter ? (5.5 + Math.sin(t * Math.PI * 2 + 0.5) * 1.4) * Math.sin(t * Math.PI) + 1.5 : 0
           })
+          surfaceMap.set(el, bins)
         }
-        next.push({ el, rect, rL, rR, entry })
+        next.push({ el, rect, rL, rR, bins })
       })
       surfaces = next
       dirtySurfaces = false
     }
 
-    // MutationObserver + ResizeObserver + scroll (throttled via rAF dirty flag)
     const markDirty = () => { dirtySurfaces = true }
     const mo = new MutationObserver(markDirty)
     mo.observe(document.body, { childList: true, subtree: true })
 
     const ro = new ResizeObserver(() => {
       resize()
-      bottomBins = new Array(Math.ceil(window.innerWidth / BIN_WIDTH)).fill(0)
+      bottomBins = isWinter
+        ? createSeededBottomBins(vw)
+        : new Array(Math.ceil(vw / BIN_WIDTH) + 1).fill(0)
     })
     ro.observe(document.documentElement)
     window.addEventListener('scroll', markDirty, { passive: true })
@@ -248,7 +298,6 @@ export default function SeasonalEffectsCanvas() {
     }
     document.addEventListener('visibilitychange', onVisibility)
 
-    // Mouse tracking
     const mouse = { x: -999, y: -999, vx: 0, vy: 0, speed: 0 }
     const onMove = (e) => {
       mouse.vx = mouse.x === -999 ? 0 : e.clientX - mouse.x
@@ -264,7 +313,6 @@ export default function SeasonalEffectsCanvas() {
     window.addEventListener('mousemove', onMove, { passive: true })
     window.addEventListener('mouseleave', onLeave)
 
-    // Soft powder puff object pool (heavy, low arc, radial alpha)
     const puffPool = Array.from({ length: PUFF_POOL_SIZE }, () => ({
       active: false, x: 0, y: 0, vx: 0, vy: 0, r: 5, life: 0, decay: 0.02,
       color: '#ffffff', rotation: 0, rotSpeed: 0,
@@ -278,10 +326,10 @@ export default function SeasonalEffectsCanvas() {
         p.active = true
         p.x = x + (Math.random() - 0.5) * 14
         p.y = y - Math.random() * 2
-        p.vx = (Math.random() - 0.5) * 1.4 + mouse.vx * 0.06
-        p.vy = -(Math.random() * 1.3 + 0.7) // low 15–35px puff arc
+        p.vx = (Math.random() - 0.5) * 1.3 + mouse.vx * 0.05
+        p.vy = -(Math.random() * 1.2 + 0.6)
         p.r = isWinter ? Math.random() * 5 + 3 : Math.random() * 3.5 + 2.5
-        p.life = 0.75 + Math.random() * 0.25
+        p.life = 0.72 + Math.random() * 0.25
         p.decay = 0.018 + Math.random() * 0.014
         p.color = LEAF_COLORS[Math.floor(Math.random() * LEAF_COLORS.length)]
         p.rotation = Math.random() * Math.PI * 2
@@ -289,19 +337,14 @@ export default function SeasonalEffectsCanvas() {
       }
     }
 
-    // 3-layer translucent parallax snowflakes / autumn leaves
     const makeParticle = (layer) => {
       if (isWinter) {
-        if (layer === 0) {
-          return { layer, x: Math.random() * canvas.width, y: Math.random() * canvas.height, r: Math.random() * 1 + 1.5, vy: Math.random() * 0.25 + 0.2, opacity: Math.random() * 0.15 + 0.25, seed: Math.random() * 100 }
-        }
-        if (layer === 1) {
-          return { layer, x: Math.random() * canvas.width, y: Math.random() * canvas.height, r: Math.random() * 1.5 + 3, vy: Math.random() * 0.35 + 0.35, opacity: Math.random() * 0.2 + 0.5, seed: Math.random() * 100 }
-        }
-        return { layer, x: Math.random() * canvas.width, y: Math.random() * canvas.height, r: Math.random() * 4 + 6, vy: Math.random() * 0.45 + 0.45, opacity: Math.random() * 0.15 + 0.15, seed: Math.random() * 100 }
+        if (layer === 0) return { layer, x: Math.random() * vw, y: Math.random() * vh, r: Math.random() * 1 + 1.5, vy: Math.random() * 0.25 + 0.2, opacity: Math.random() * 0.15 + 0.25, seed: Math.random() * 100 }
+        if (layer === 1) return { layer, x: Math.random() * vw, y: Math.random() * vh, r: Math.random() * 1.5 + 3, vy: Math.random() * 0.35 + 0.35, opacity: Math.random() * 0.2 + 0.5, seed: Math.random() * 100 }
+        return { layer, x: Math.random() * vw, y: Math.random() * vh, r: Math.random() * 4 + 6, vy: Math.random() * 0.45 + 0.45, opacity: Math.random() * 0.15 + 0.15, seed: Math.random() * 100 }
       }
       return {
-        layer, x: Math.random() * canvas.width, y: Math.random() * canvas.height,
+        layer, x: Math.random() * vw, y: Math.random() * vh,
         r: Math.random() * 4 + 5.5, vy: Math.random() * 0.42 + 0.3,
         opacity: layer === 0 ? 0.55 : 0.82, seed: Math.random() * 100,
         tumble: Math.random() * Math.PI * 2, tumbleSpeed: Math.random() * 0.03 + 0.015,
@@ -343,44 +386,46 @@ export default function SeasonalEffectsCanvas() {
       }
 
       const gust = Math.sin(time * 0.22) * 0.38 + Math.max(0, Math.sin(time * 0.58)) * 0.28
-      ctx.clearRect(0, 0, canvas.width, canvas.height)
+      ctx.clearRect(0, 0, vw, vh)
 
-      // 1. Falling snowflakes / leaves
+      // 1. Falling particles
       for (const p of particles) {
         p.x += windNoise(time, p.seed) * (isWinter ? 0.32 : 0.85) + gust * (0.3 + p.layer * 0.18)
         p.y += p.vy
 
         let landed = false
-        if (!st.exiting && p.layer >= 1) {
+        if (!st.exiting && isWinter && p.layer >= 1) {
           for (const s of surfaces) {
-            if (p.x >= s.rect.left + s.rL * 0.3 && p.x <= s.rect.right - s.rR * 0.3 && p.y >= s.rect.top - 2 && p.y <= s.rect.top + 5) {
-              if (s.entry.fill < MAX_CARD_HEIGHT) s.entry.fill += isWinter ? 0.28 : 0.35
+            if (p.x >= s.rect.left && p.x <= s.rect.right && p.y >= s.rect.top - 2 && p.y <= s.rect.top + 4) {
+              const bi = Math.floor(((p.x - s.rect.left) / s.rect.width) * (s.bins.length - 1))
+              if (bi >= 0 && bi < s.bins.length && s.bins[bi] < MAX_CARD_HEIGHT) {
+                s.bins[bi] += 0.45
+              }
               landed = true
               break
             }
           }
         }
 
-        if (!landed && !st.exiting && p.y > canvas.height - 4) {
+        if (!landed && !st.exiting && p.y > vh - 4) {
           const bi = Math.floor(p.x / BIN_WIDTH)
           if (bi >= 0 && bi < bottomBins.length && bottomBins[bi] < MAX_BOTTOM_HEIGHT) {
-            bottomBins[bi] += isWinter ? 0.8 : 1.0
+            bottomBins[bi] += isWinter ? 0.55 : 0.9
           }
           landed = true
         }
 
         if (landed && !st.exiting) {
           p.y = -14
-          p.x = Math.random() * canvas.width
+          p.x = Math.random() * vw
         }
-        if (p.x > canvas.width + 18) p.x = -18
-        if (p.x < -18) p.x = canvas.width + 18
+        if (p.x > vw + 18) p.x = -18
+        if (p.x < -18) p.x = vw + 18
 
         if (isWinter) {
           const sprite = p.layer === 0 ? farSprite : p.layer === 1 ? midSprite : bokehSprite
-          const size = p.r * 2
           ctx.globalAlpha = p.opacity * st.opacity
-          ctx.drawImage(sprite, p.x - p.r, p.y - p.r, size, size)
+          ctx.drawImage(sprite, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2)
         } else {
           p.tumble += p.tumbleSpeed
           p.rotation += p.rotSpeed
@@ -389,57 +434,65 @@ export default function SeasonalEffectsCanvas() {
       }
       ctx.globalAlpha = 1
 
-      // 2. Card contour snow caps (exact border-radius arc + soft cubic Bezier crest)
-      for (const s of surfaces) {
-        if (isWinter) {
-          if (mouse.speed > 1 && mouse.x > s.rect.left && mouse.x < s.rect.right && mouse.y > s.rect.top - 24 && mouse.y < s.rect.top + 16 && s.entry.fill > 1) {
-            s.entry.fill = Math.max(0, s.entry.fill - 0.5)
-            if (Math.random() < 0.3) spawnPowderPuff(mouse.x, s.rect.top, 1)
+      // 2. Card snow caps — ALWAYS visible on hover; only carve local spot at rect.top
+      if (isWinter) {
+        for (const s of surfaces) {
+          if (
+            mouse.speed > 1 &&
+            mouse.x >= s.rect.left &&
+            mouse.x <= s.rect.right &&
+            Math.abs(mouse.y - s.rect.top) < 16
+          ) {
+            const center = Math.floor(((mouse.x - s.rect.left) / s.rect.width) * (s.bins.length - 1))
+            for (let o = -2; o <= 2; o++) {
+              const idx = center + o
+              if (idx >= 0 && idx < s.bins.length && s.bins[idx] > 1) {
+                s.bins[idx] = Math.max(0.5, s.bins[idx] - (o === 0 ? 1.1 : 0.5))
+              }
+            }
+            if (Math.random() < 0.35) spawnPowderPuff(mouse.x, s.rect.top, 1)
           }
-          drawCardSnowCap(ctx, s.rect, s.rL, s.rR, s.entry.fill, st.pileScale, st.opacity)
+          drawCardSnowCap(ctx, s.rect, s.rL, s.rR, s.bins, st.pileScale, st.opacity)
         }
       }
 
-      // 3. Soft Gaussian wake displacement + bottom snow drift
-      if (mouse.speed > 1 && mouse.y > canvas.height - 90) {
+      // 3. Bottom snow drift + soft Gaussian wake carving
+      if (mouse.speed > 1 && mouse.y > vh - 70) {
         const radius = 10
         const centerIdx = Math.floor(mouse.x / BIN_WIDTH)
         for (let offset = -radius; offset <= radius; offset++) {
           const idx = centerIdx + offset
           if (idx < 0 || idx >= bottomBins.length) continue
           const g = Math.exp(-(offset * offset) / (2 * 16))
-          const indent = g * Math.min(1.8, 0.4 + mouse.speed * 0.04)
-          if (bottomBins[idx] > 0.4) {
-            bottomBins[idx] = Math.max(0, bottomBins[idx] - indent)
-          }
-          // Gentle displaced mounds at the wake edges
+          const indent = g * Math.min(1.6, 0.35 + mouse.speed * 0.04)
+          bottomBins[idx] = Math.max(0, bottomBins[idx] - indent)
           if (Math.abs(offset) >= 7 && Math.abs(offset) <= 10) {
             bottomBins[idx] = Math.min(MAX_BOTTOM_HEIGHT, bottomBins[idx] + indent * 0.35)
           }
         }
-        if (Math.random() < 0.4) spawnPowderPuff(mouse.x, canvas.height - (bottomBins[centerIdx] || 0), 2)
+        if (Math.random() < 0.4) spawnPowderPuff(mouse.x, vh - (bottomBins[centerIdx] || 0), 2)
       }
 
       if (isWinter) {
-        drawBottomSnowPile(ctx, canvas.width, canvas.height, bottomBins, st.pileScale, st.opacity)
+        drawBottomSnowPile(ctx, vw, vh, bottomBins, st.pileScale, st.opacity)
       } else {
         for (let i = 0; i < bottomBins.length; i += 2) {
           const h = bottomBins[i] * st.pileScale
           if (h < 1.1) continue
-          drawLeaf(ctx, i * BIN_WIDTH, canvas.height - h * 0.45, Math.min(8, 4 + h * 0.2), (i * 0.9) % Math.PI, 0.95, LEAF_COLORS[i % LEAF_COLORS.length], st.opacity * 0.88)
+          drawLeaf(ctx, i * BIN_WIDTH, vh - h * 0.45, Math.min(8, 4 + h * 0.2), (i * 0.9) % Math.PI, 0.95, LEAF_COLORS[i % LEAF_COLORS.length], st.opacity * 0.88)
         }
       }
 
-      // 4. Soft powder puff particles (low arc, high air drag)
+      // 4. Soft powder puff particles
       for (let i = 0; i < PUFF_POOL_SIZE; i++) {
         const p = puffPool[i]
         if (!p.active) continue
         p.x += p.vx
         p.y += p.vy
-        p.vx *= 0.92 // heavy air drag
-        p.vy += 0.065 // gentle gravity settling back down
+        p.vx *= 0.92
+        p.vy += 0.065
         p.life -= p.decay
-        if (p.life <= 0 || p.y > canvas.height + 12) {
+        if (p.life <= 0 || p.y > vh + 12) {
           p.active = false
           continue
         }
