@@ -19,6 +19,7 @@ import { recordView } from './api'
 import About from './pages/About';
 import GoToTop from './components/GoToTop'
 import LocationEditorPage from './pages/LocationEditorPage';
+import SeasonalOverlay from './components/SeasonalOverlay'
 
 function getSafeDeviceInfo() {
   const ua = navigator.userAgent || '';
@@ -80,6 +81,7 @@ export default function App() {
   const location = useLocation()
   return (
     <>
+      <SeasonalOverlay />
       <Navbar />
       <ScrollToTop />
       <AnimatePresence mode="wait">
