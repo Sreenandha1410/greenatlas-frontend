@@ -5,10 +5,9 @@ const LEAF_COLORS = ['#d97706', '#b45309', '#dc2626', '#ea580c', '#ca8a04', '#9a
 const SURFACE_SELECTOR = '.card, .card-clay, .btn-primary, .btn-secondary, .input'
 const BIN_WIDTH = 6
 const MAX_BOTTOM_HEIGHT = 30
-const MAX_CARD_HEIGHT = 12
-const SPLASH_POOL_SIZE = 220
+const MAX_CARD_HEIGHT = 11
+const PUFF_POOL_SIZE = 160
 
-// Smooth layered sine noise for organic horizontal drift
 function windNoise(t, seed) {
   return (
     Math.sin(t * 0.55 + seed) * 0.55 +
@@ -17,7 +16,23 @@ function windNoise(t, seed) {
   )
 }
 
-// Detailed vector autumn leaf with stem and central/side veins
+// Pre-render a soft feathered radial-gradient sprite onto an offscreen canvas
+function createSoftSprite(size, innerAlpha) {
+  const c = document.createElement('canvas')
+  c.width = c.height = size
+  const ctx = c.getContext('2d')
+  const r = size / 2
+  const g = ctx.createRadialGradient(r, r, 0, r, r, r)
+  g.addColorStop(0, `rgba(255, 255, 255, ${innerAlpha})`)
+  g.addColorStop(0.45, `rgba(244, 249, 255, ${innerAlpha * 0.55})`)
+  g.addColorStop(1, 'rgba(255, 255, 255, 0)')
+  ctx.fillStyle = g
+  ctx.beginPath()
+  ctx.arc(r, r, r, 0, Math.PI * 2)
+  ctx.fill()
+  return c
+}
+
 function drawLeaf(ctx, x, y, size, rotation, scaleX, color, opacity) {
   ctx.save()
   ctx.translate(x, y)
@@ -25,7 +40,6 @@ function drawLeaf(ctx, x, y, size, rotation, scaleX, color, opacity) {
   ctx.scale(scaleX, 1)
   ctx.globalAlpha = opacity
   ctx.fillStyle = color
-
   ctx.beginPath()
   ctx.moveTo(0, size)
   ctx.bezierCurveTo(-size * 0.85, size * 0.55, -size * 0.95, -size * 0.25, -size * 0.32, -size * 0.7)
@@ -34,90 +48,93 @@ function drawLeaf(ctx, x, y, size, rotation, scaleX, color, opacity) {
   ctx.closePath()
   ctx.fill()
 
-  ctx.strokeStyle = 'rgba(55, 18, 4, 0.42)'
-  ctx.lineWidth = 0.75
+  ctx.strokeStyle = 'rgba(55, 18, 4, 0.4)'
+  ctx.lineWidth = 0.7
   ctx.beginPath()
-  ctx.moveTo(0, size * 1.28)
-  ctx.lineTo(0, -size * 0.72)
-  ctx.stroke()
-
-  ctx.lineWidth = 0.45
-  ctx.beginPath()
-  ctx.moveTo(0, size * 0.22)
-  ctx.lineTo(-size * 0.36, -size * 0.08)
-  ctx.moveTo(0, size * 0.22)
-  ctx.lineTo(size * 0.36, -size * 0.08)
+  ctx.moveTo(0, size * 1.25)
+  ctx.lineTo(0, -size * 0.7)
   ctx.stroke()
   ctx.restore()
 }
 
-// Gaussian / cellular automata relaxation pass for soft rolling snow drifts
-function relaxHeightmap(bins, iterations = 1) {
-  const len = bins.length
-  if (len < 3) return
-  for (let iter = 0; iter < iterations; iter++) {
-    for (let i = 1; i < len - 1; i++) {
-      const avg = bins[i - 1] * 0.22 + bins[i] * 0.56 + bins[i + 1] * 0.22
-      bins[i] = avg
-    }
+function relaxHeightmap(bins) {
+  for (let i = 1; i < bins.length - 1; i++) {
+    bins[i] = bins[i - 1] * 0.22 + bins[i] * 0.56 + bins[i + 1] * 0.22
   }
 }
 
-// Render smooth volumetric snow pile contoured to top border-radius
-function drawSnowPile(ctx, startX, baseY, bins, maxH, scale, opacity, rL = 0, rR = 0, width = 0, isBottom = false) {
+// Smooth bottom viewport snow drift
+function drawBottomSnowPile(ctx, width, baseY, bins, scale, opacity) {
   if (opacity <= 0.01 || scale <= 0.01) return
-  let any = false
-  for (let i = 0; i < bins.length; i++) {
-    if (bins[i] > 0.2) {
-      any = true
-      break
-    }
-  }
-  if (!any) return
+  if (!bins.some((v) => v > 0.2)) return
+  relaxHeightmap(bins)
 
-  relaxHeightmap(bins, 1)
-
-  const grad = ctx.createLinearGradient(0, baseY - maxH * scale, 0, baseY + 2)
+  const grad = ctx.createLinearGradient(0, baseY - MAX_BOTTOM_HEIGHT * scale, 0, baseY + 2)
   grad.addColorStop(0, `rgba(255, 255, 255, ${0.96 * opacity})`)
-  grad.addColorStop(0.58, `rgba(226, 232, 240, ${0.9 * opacity})`)
-  grad.addColorStop(1, `rgba(203, 213, 225, ${0.78 * opacity})`)
+  grad.addColorStop(0.6, `rgba(226, 232, 240, ${0.92 * opacity})`)
+  grad.addColorStop(1, `rgba(218, 228, 240, ${0.86 * opacity})`)
 
   ctx.save()
   ctx.fillStyle = grad
   ctx.beginPath()
-  ctx.moveTo(startX, baseY + (isBottom ? 4 : 1))
-
+  ctx.moveTo(0, baseY + 4)
   for (let i = 0; i < bins.length; i++) {
-    const x = startX + i * BIN_WIDTH
-    const dx = x - startX
-    // Taper pile height smoothly over rounded top corners
-    let cornerFactor = 1
-    if (!isBottom && rL > 0 && dx < rL) {
-      const t = Math.max(0, Math.min(1, dx / rL))
-      cornerFactor = Math.sin(t * Math.PI * 0.5)
-    } else if (!isBottom && rR > 0 && width - dx < rR) {
-      const t = Math.max(0, Math.min(1, (width - dx) / rR))
-      cornerFactor = Math.sin(t * Math.PI * 0.5)
-    }
-    const y = baseY - bins[i] * scale * cornerFactor
-
-    if (i === 0) {
-      ctx.lineTo(x, y)
-    } else {
-      const px = startX + (i - 1) * BIN_WIDTH
-      const pdx = px - startX
-      let pFactor = 1
-      if (!isBottom && rL > 0 && pdx < rL) {
-        pFactor = Math.sin(Math.max(0, Math.min(1, pdx / rL)) * Math.PI * 0.5)
-      } else if (!isBottom && rR > 0 && width - pdx < rR) {
-        pFactor = Math.sin(Math.max(0, Math.min(1, (width - pdx) / rR)) * Math.PI * 0.5)
-      }
-      const py = baseY - bins[i - 1] * scale * pFactor
+    const x = i * BIN_WIDTH
+    const y = baseY - bins[i] * scale
+    if (i === 0) ctx.lineTo(x, y)
+    else {
+      const px = (i - 1) * BIN_WIDTH
+      const py = baseY - bins[i - 1] * scale
       ctx.quadraticCurveTo(px, py, (px + x) * 0.5, (py + y) * 0.5)
     }
   }
+  ctx.lineTo(width, baseY + 4)
+  ctx.closePath()
+  ctx.fill()
+  ctx.restore()
+}
 
-  ctx.lineTo(startX + (bins.length - 1) * BIN_WIDTH, baseY + (isBottom ? 4 : 1))
+// Exact Bezier-contoured snow cap hugging card borderTopLeftRadius & borderTopRightRadius
+function drawCardSnowCap(ctx, rect, rL, rR, avgHeight, scale, opacity) {
+  const h = avgHeight * scale
+  if (h < 0.8 || opacity <= 0.01) return
+
+  const x = rect.left
+  const y = rect.top
+  const w = rect.width
+  const cL = Math.min(rL, w / 2, rect.height / 2)
+  const cR = Math.min(rR, w / 2, rect.height / 2)
+
+  const grad = ctx.createLinearGradient(0, y - h, 0, y + Math.max(cL, cR) + 1)
+  grad.addColorStop(0, `rgba(255, 255, 255, ${0.98 * opacity})`)
+  grad.addColorStop(1, `rgba(218, 228, 240, ${0.95 * opacity})`)
+
+  ctx.save()
+  ctx.shadowColor = `rgba(15, 23, 42, ${0.14 * opacity})`
+  ctx.shadowBlur = 2
+  ctx.shadowOffsetY = 2
+  ctx.fillStyle = grad
+
+  ctx.beginPath()
+  // Start right where the top-left curve begins on the left edge
+  ctx.moveTo(x, y + cL)
+  // Follow the exact top-left corner arc
+  if (cL > 0) ctx.arcTo(x, y, x + cL, y, cL)
+  else ctx.lineTo(x, y)
+  // Across the top edge to the top-right curve start
+  ctx.lineTo(x + w - cR, y)
+  // Follow the exact top-right corner arc
+  if (cR > 0) ctx.arcTo(x + w, y, x + w, y + cR, cR)
+  else ctx.lineTo(x + w, y)
+  // Cubic Bezier dome crest tapering cleanly down to 0px at both curved corners
+  ctx.bezierCurveTo(
+    x + w - cR * 0.45,
+    y - h * 0.95,
+    x + cL * 0.45,
+    y - h * 0.95,
+    x,
+    y + cL
+  )
   ctx.closePath()
   ctx.fill()
   ctx.restore()
@@ -133,9 +150,7 @@ export default function SeasonalEffectsCanvas() {
     exiting: false,
     exitStart: 0,
   })
-
-  const bgCanvasRef = useRef(null)
-  const fgCanvasRef = useRef(null)
+  const canvasRef = useRef(null)
 
   useEffect(() => {
     seasonRef.current = season
@@ -161,31 +176,71 @@ export default function SeasonalEffectsCanvas() {
 
   useEffect(() => {
     if (activeSeason === 'none') return
-
-    const bgCanvas = bgCanvasRef.current
-    const fgCanvas = fgCanvasRef.current
-    if (!bgCanvas || !fgCanvas) return
-
-    const bgCtx = bgCanvas.getContext('2d')
-    const fgCtx = fgCanvas.getContext('2d')
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const ctx = canvas.getContext('2d')
     const isWinter = activeSeason === 'winter'
+
+    // Pre-rendered soft feathered snowflake & powder puff sprites
+    const farSprite = createSoftSprite(16, 1)
+    const midSprite = createSoftSprite(20, 1)
+    const bokehSprite = createSoftSprite(32, 0.9)
+    const puffSprite = createSoftSprite(24, 0.85)
 
     let rafId = null
     let paused = false
-    let frame = 0
+    let dirtySurfaces = true
     let time = 0
 
     const resize = () => {
-      bgCanvas.width = fgCanvas.width = window.innerWidth
-      bgCanvas.height = fgCanvas.height = window.innerHeight
+      canvas.width = window.innerWidth
+      canvas.height = window.innerHeight
+      dirtySurfaces = true
     }
     resize()
 
-    // Heightmaps
     let bottomBins = new Array(Math.ceil(window.innerWidth / BIN_WIDTH)).fill(0)
     const surfaceMap = new WeakMap()
     const hoverBound = new WeakSet()
     let surfaces = []
+
+    const refreshSurfaces = () => {
+      const next = []
+      document.querySelectorAll(SURFACE_SELECTOR).forEach((el) => {
+        const rect = el.getBoundingClientRect()
+        if (rect.width < 48 || rect.height < 22 || rect.bottom < 0 || rect.top > window.innerHeight) return
+        const style = getComputedStyle(el)
+        const rL = parseFloat(style.borderTopLeftRadius) || 0
+        const rR = parseFloat(style.borderTopRightRadius) || 0
+        let entry = surfaceMap.get(el)
+        if (!entry) {
+          entry = { fill: 0 }
+          surfaceMap.set(el, entry)
+        }
+        if (isWinter && !hoverBound.has(el)) {
+          hoverBound.add(el)
+          el.addEventListener('mouseenter', () => {
+            const r = el.getBoundingClientRect()
+            spawnPowderPuff(r.left + r.width * (0.25 + Math.random() * 0.5), r.top, 2)
+          })
+        }
+        next.push({ el, rect, rL, rR, entry })
+      })
+      surfaces = next
+      dirtySurfaces = false
+    }
+
+    // MutationObserver + ResizeObserver + scroll (throttled via rAF dirty flag)
+    const markDirty = () => { dirtySurfaces = true }
+    const mo = new MutationObserver(markDirty)
+    mo.observe(document.body, { childList: true, subtree: true })
+
+    const ro = new ResizeObserver(() => {
+      resize()
+      bottomBins = new Array(Math.ceil(window.innerWidth / BIN_WIDTH)).fill(0)
+    })
+    ro.observe(document.documentElement)
+    window.addEventListener('scroll', markDirty, { passive: true })
 
     const onVisibility = () => {
       paused = document.hidden
@@ -193,135 +248,85 @@ export default function SeasonalEffectsCanvas() {
     }
     document.addEventListener('visibilitychange', onVisibility)
 
-    // Mouse tracking with velocity
+    // Mouse tracking
     const mouse = { x: -999, y: -999, vx: 0, vy: 0, speed: 0 }
     const onMove = (e) => {
-      const nvx = e.clientX - mouse.x
-      const nvy = e.clientY - mouse.y
-      mouse.vx = mouse.x === -999 ? 0 : nvx
-      mouse.vy = mouse.y === -999 ? 0 : nvy
+      mouse.vx = mouse.x === -999 ? 0 : e.clientX - mouse.x
+      mouse.vy = mouse.y === -999 ? 0 : e.clientY - mouse.y
       mouse.speed = Math.hypot(mouse.vx, mouse.vy)
       mouse.x = e.clientX
       mouse.y = e.clientY
     }
     const onLeave = () => {
-      mouse.x = -999
-      mouse.y = -999
+      mouse.x = mouse.y = -999
       mouse.vx = mouse.vy = mouse.speed = 0
     }
     window.addEventListener('mousemove', onMove, { passive: true })
     window.addEventListener('mouseleave', onLeave)
 
-    // Object-pooled splash particles
-    const splashPool = Array.from({ length: SPLASH_POOL_SIZE }, () => ({
-      active: false,
-      x: 0, y: 0, vx: 0, vy: 0,
-      r: 1.5, life: 0, decay: 0.025,
+    // Soft powder puff object pool (heavy, low arc, radial alpha)
+    const puffPool = Array.from({ length: PUFF_POOL_SIZE }, () => ({
+      active: false, x: 0, y: 0, vx: 0, vy: 0, r: 5, life: 0, decay: 0.02,
       color: '#ffffff', rotation: 0, rotSpeed: 0,
     }))
-    let splashCursor = 0
+    let puffCursor = 0
 
-    const spawnSplash = (x, y, count = 3, boost = 1) => {
+    const spawnPowderPuff = (x, y, count = 2) => {
       for (let i = 0; i < count; i++) {
-        const sp = splashPool[splashCursor]
-        splashCursor = (splashCursor + 1) % SPLASH_POOL_SIZE
-        sp.active = true
-        sp.x = x + (Math.random() - 0.5) * 8
-        sp.y = y
-        sp.vx = (Math.random() - 0.5) * 3.6 * boost + mouse.vx * 0.12
-        sp.vy = -(Math.random() * 2.8 + 1.4) * boost
-        sp.r = isWinter ? Math.random() * 1.7 + 0.7 : Math.random() * 3.4 + 2.5
-        sp.life = 1
-        sp.decay = Math.random() * 0.024 + 0.018
-        sp.color = LEAF_COLORS[Math.floor(Math.random() * LEAF_COLORS.length)]
-        sp.rotation = Math.random() * Math.PI * 2
-        sp.rotSpeed = (Math.random() - 0.5) * 0.16
+        const p = puffPool[puffCursor]
+        puffCursor = (puffCursor + 1) % PUFF_POOL_SIZE
+        p.active = true
+        p.x = x + (Math.random() - 0.5) * 14
+        p.y = y - Math.random() * 2
+        p.vx = (Math.random() - 0.5) * 1.4 + mouse.vx * 0.06
+        p.vy = -(Math.random() * 1.3 + 0.7) // low 15–35px puff arc
+        p.r = isWinter ? Math.random() * 5 + 3 : Math.random() * 3.5 + 2.5
+        p.life = 0.75 + Math.random() * 0.25
+        p.decay = 0.018 + Math.random() * 0.014
+        p.color = LEAF_COLORS[Math.floor(Math.random() * LEAF_COLORS.length)]
+        p.rotation = Math.random() * Math.PI * 2
+        p.rotSpeed = (Math.random() - 0.5) * 0.08
       }
     }
 
-    // Track rounded card surfaces with ResizeObserver
-    const refreshSurfaces = () => {
-      const els = document.querySelectorAll(SURFACE_SELECTOR)
-      const next = []
-      els.forEach((el) => {
-        const rect = el.getBoundingClientRect()
-        if (rect.width < 48 || rect.height < 22 || rect.bottom < 0 || rect.top > window.innerHeight) {
-          return
-        }
-        const style = window.getComputedStyle(el)
-        const rL = parseFloat(style.borderTopLeftRadius) || 0
-        const rR = parseFloat(style.borderTopRightRadius) || 0
-        const binCount = Math.max(2, Math.ceil(rect.width / BIN_WIDTH))
-        let bins = surfaceMap.get(el)
-        if (!bins || bins.length !== binCount) {
-          bins = new Array(binCount).fill(0)
-          surfaceMap.set(el, bins)
-        }
-        if (isWinter && !hoverBound.has(el)) {
-          hoverBound.add(el)
-          el.addEventListener('mouseenter', () => {
-            const r = el.getBoundingClientRect()
-            spawnSplash(r.left + r.width * (0.25 + Math.random() * 0.5), r.top, 3, 0.65)
-          })
-        }
-        next.push({ el, rect, bins, rL, rR })
-      })
-      surfaces = next
-    }
-    refreshSurfaces()
-
-    const ro = new ResizeObserver(() => {
-      resize()
-      bottomBins = new Array(Math.ceil(window.innerWidth / BIN_WIDTH)).fill(0)
-      refreshSurfaces()
-    })
-    ro.observe(document.documentElement)
-    window.addEventListener('scroll', refreshSurfaces, { passive: true })
-
-    // 3-layer parallax snow / autumn leaves pool
+    // 3-layer translucent parallax snowflakes / autumn leaves
     const makeParticle = (layer) => {
-      // 0 = background, 1 = midground, 2 = foreground bokeh
-      const rSnow = layer === 0 ? Math.random() * 0.9 + 0.6 : layer === 1 ? Math.random() * 1.2 + 1.1 : Math.random() * 1.9 + 1.8
-      const vySnow = layer === 0 ? Math.random() * 0.28 + 0.18 : layer === 1 ? Math.random() * 0.45 + 0.32 : Math.random() * 0.65 + 0.45
+      if (isWinter) {
+        if (layer === 0) {
+          return { layer, x: Math.random() * canvas.width, y: Math.random() * canvas.height, r: Math.random() * 1 + 1.5, vy: Math.random() * 0.25 + 0.2, opacity: Math.random() * 0.15 + 0.25, seed: Math.random() * 100 }
+        }
+        if (layer === 1) {
+          return { layer, x: Math.random() * canvas.width, y: Math.random() * canvas.height, r: Math.random() * 1.5 + 3, vy: Math.random() * 0.35 + 0.35, opacity: Math.random() * 0.2 + 0.5, seed: Math.random() * 100 }
+        }
+        return { layer, x: Math.random() * canvas.width, y: Math.random() * canvas.height, r: Math.random() * 4 + 6, vy: Math.random() * 0.45 + 0.45, opacity: Math.random() * 0.15 + 0.15, seed: Math.random() * 100 }
+      }
       return {
-        layer,
-        x: Math.random() * bgCanvas.width,
-        y: Math.random() * bgCanvas.height,
-        r: isWinter ? rSnow : Math.random() * 4.2 + 5.2 + layer * 1.2,
-        vy: isWinter ? vySnow : Math.random() * 0.45 + 0.3 + layer * 0.12,
-        seed: Math.random() * 100,
-        tumble: Math.random() * Math.PI * 2,
-        tumbleSpeed: Math.random() * 0.032 + 0.014,
-        rotation: Math.random() * Math.PI * 2,
-        rotSpeed: (Math.random() - 0.5) * 0.026,
-        opacity: isWinter
-          ? layer === 0 ? 0.36 : layer === 1 ? 0.6 : 0.48
-          : layer === 0 ? 0.6 : 0.85,
+        layer, x: Math.random() * canvas.width, y: Math.random() * canvas.height,
+        r: Math.random() * 4 + 5.5, vy: Math.random() * 0.42 + 0.3,
+        opacity: layer === 0 ? 0.55 : 0.82, seed: Math.random() * 100,
+        tumble: Math.random() * Math.PI * 2, tumbleSpeed: Math.random() * 0.03 + 0.015,
+        rotation: Math.random() * Math.PI * 2, rotSpeed: (Math.random() - 0.5) * 0.024,
         color: LEAF_COLORS[Math.floor(Math.random() * LEAF_COLORS.length)],
       }
     }
 
     const particles = isWinter
       ? [
-          ...Array.from({ length: 58 }, () => makeParticle(0)),
-          ...Array.from({ length: 48 }, () => makeParticle(1)),
-          ...Array.from({ length: 24 }, () => makeParticle(2)),
+          ...Array.from({ length: 48 }, () => makeParticle(0)),
+          ...Array.from({ length: 38 }, () => makeParticle(1)),
+          ...Array.from({ length: 18 }, () => makeParticle(2)),
         ]
       : [
-          ...Array.from({ length: 16 }, () => makeParticle(0)),
-          ...Array.from({ length: 16 }, () => makeParticle(1)),
-          ...Array.from({ length: 10 }, () => makeParticle(2)),
+          ...Array.from({ length: 14 }, () => makeParticle(0)),
+          ...Array.from({ length: 14 }, () => makeParticle(1)),
+          ...Array.from({ length: 8 }, () => makeParticle(2)),
         ]
 
     const animate = () => {
-      if (paused) {
-        rafId = null
-        return
-      }
-      frame++
+      if (paused) { rafId = null; return }
       time += 0.016
+      if (dirtySurfaces) refreshSurfaces()
 
-      // Smooth fade-in (500ms) & melt/fade-out (800ms)
       const st = stateRef.current
       if (st.exiting) {
         const p = Math.min(1, (performance.now() - st.exitStart) / 800)
@@ -334,156 +339,119 @@ export default function SeasonalEffectsCanvas() {
           return
         }
       } else if (st.opacity < 1) {
-        st.opacity = Math.min(1, st.opacity + 0.034)
+        st.opacity = Math.min(1, st.opacity + 0.032)
       }
 
-      if (frame % 10 === 0) refreshSurfaces()
+      const gust = Math.sin(time * 0.22) * 0.38 + Math.max(0, Math.sin(time * 0.58)) * 0.28
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
 
-      // Periodic wind gust
-      const gust = Math.sin(time * 0.22) * 0.45 + Math.max(0, Math.sin(time * 0.61)) * 0.35
-
-      bgCtx.clearRect(0, 0, bgCanvas.width, bgCanvas.height)
-      fgCtx.clearRect(0, 0, fgCanvas.width, fgCanvas.height)
-
-      // 1. Update & draw falling particles on background canvas
+      // 1. Falling snowflakes / leaves
       for (const p of particles) {
-        p.tumble += p.tumbleSpeed
-        p.rotation += p.rotSpeed
-        const drift = windNoise(time, p.seed) * (isWinter ? 0.35 : 0.9) + gust * (0.35 + p.layer * 0.2)
-        p.x += drift
+        p.x += windNoise(time, p.seed) * (isWinter ? 0.32 : 0.85) + gust * (0.3 + p.layer * 0.18)
         p.y += p.vy
-
-        // Gentle mouse wake
-        const dx = p.x - mouse.x
-        const dy = p.y - mouse.y
-        const dist = Math.hypot(dx, dy)
-        if (dist < 78 && dist > 0) {
-          const force = (78 - dist) / 78
-          p.x += (dx / dist) * force * 2.8 + mouse.vx * 0.04 * force
-          p.y += (dy / dist) * force * 1.8
-        }
 
         let landed = false
         if (!st.exiting && p.layer >= 1) {
           for (const s of surfaces) {
-            if (
-              p.x >= s.rect.left + 2 &&
-              p.x <= s.rect.right - 2 &&
-              p.y >= s.rect.top - 2 &&
-              p.y <= s.rect.top + 6
-            ) {
-              const bi = Math.floor((p.x - s.rect.left) / BIN_WIDTH)
-              if (bi >= 0 && bi < s.bins.length && s.bins[bi] < MAX_CARD_HEIGHT) {
-                s.bins[bi] += isWinter ? 0.9 : 1.1
-              }
+            if (p.x >= s.rect.left + s.rL * 0.3 && p.x <= s.rect.right - s.rR * 0.3 && p.y >= s.rect.top - 2 && p.y <= s.rect.top + 5) {
+              if (s.entry.fill < MAX_CARD_HEIGHT) s.entry.fill += isWinter ? 0.28 : 0.35
               landed = true
               break
             }
           }
         }
 
-        if (!landed && !st.exiting && p.y > bgCanvas.height - 5) {
+        if (!landed && !st.exiting && p.y > canvas.height - 4) {
           const bi = Math.floor(p.x / BIN_WIDTH)
           if (bi >= 0 && bi < bottomBins.length && bottomBins[bi] < MAX_BOTTOM_HEIGHT) {
-            bottomBins[bi] += isWinter ? 0.85 : 1.2
+            bottomBins[bi] += isWinter ? 0.8 : 1.0
           }
-          landed = true
-        } else if (st.exiting && p.y > bgCanvas.height + 16) {
           landed = true
         }
 
         if (landed && !st.exiting) {
-          p.y = -12
-          p.x = Math.random() * bgCanvas.width
+          p.y = -14
+          p.x = Math.random() * canvas.width
         }
-        if (p.x > bgCanvas.width + 16) p.x = -16
-        if (p.x < -16) p.x = bgCanvas.width + 16
+        if (p.x > canvas.width + 18) p.x = -18
+        if (p.x < -18) p.x = canvas.width + 18
 
         if (isWinter) {
-          const grad = bgCtx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * (p.layer === 2 ? 2.4 : 1.8))
-          grad.addColorStop(0, `rgba(255, 255, 255, ${p.opacity * st.opacity})`)
-          grad.addColorStop(1, 'rgba(255, 255, 255, 0)')
-          bgCtx.fillStyle = grad
-          bgCtx.beginPath()
-          bgCtx.arc(p.x, p.y, p.r * (p.layer === 2 ? 2.4 : 1.8), 0, Math.PI * 2)
-          bgCtx.fill()
+          const sprite = p.layer === 0 ? farSprite : p.layer === 1 ? midSprite : bokehSprite
+          const size = p.r * 2
+          ctx.globalAlpha = p.opacity * st.opacity
+          ctx.drawImage(sprite, p.x - p.r, p.y - p.r, size, size)
         } else {
-          const scaleX = 0.42 + 0.58 * Math.abs(Math.cos(p.tumble))
-          drawLeaf(bgCtx, p.x, p.y, p.r, p.rotation, scaleX, p.color, p.opacity * st.opacity)
+          p.tumble += p.tumbleSpeed
+          p.rotation += p.rotSpeed
+          drawLeaf(ctx, p.x, p.y, p.r, p.rotation, 0.45 + 0.55 * Math.abs(Math.cos(p.tumble)), p.color, p.opacity * st.opacity)
         }
       }
+      ctx.globalAlpha = 1
 
-      // 2. Carve / splash + render card/button snow caps
+      // 2. Card contour snow caps (exact border-radius arc + soft cubic Bezier crest)
       for (const s of surfaces) {
-        if (mouse.speed > 1 && mouse.y > s.rect.top - 40 && mouse.y < s.rect.top + 32) {
-          for (let i = 0; i < s.bins.length; i++) {
-            const bx = s.rect.left + i * BIN_WIDTH
-            const d = Math.abs(bx - mouse.x)
-            if (d < 42 && s.bins[i] > 0.6) {
-              const carve = Math.min(s.bins[i], 1.2 + mouse.speed * 0.08)
-              s.bins[i] -= carve
-              if (Math.random() < 0.35) spawnSplash(bx, s.rect.top - s.bins[i], 2, 0.9)
-            }
-          }
-        }
         if (isWinter) {
-          drawSnowPile(fgCtx, s.rect.left, s.rect.top, s.bins, MAX_CARD_HEIGHT, st.pileScale, st.opacity, s.rL, s.rR, s.rect.width, false)
-        } else {
-          for (let i = 0; i < s.bins.length; i += 3) {
-            if (s.bins[i] < 1.5) continue
-            drawLeaf(fgCtx, s.rect.left + i * BIN_WIDTH, s.rect.top - 2, 5.2, i * 0.8, 0.9, LEAF_COLORS[i % LEAF_COLORS.length], st.opacity * 0.9)
+          if (mouse.speed > 1 && mouse.x > s.rect.left && mouse.x < s.rect.right && mouse.y > s.rect.top - 24 && mouse.y < s.rect.top + 16 && s.entry.fill > 1) {
+            s.entry.fill = Math.max(0, s.entry.fill - 0.5)
+            if (Math.random() < 0.3) spawnPowderPuff(mouse.x, s.rect.top, 1)
           }
+          drawCardSnowCap(ctx, s.rect, s.rL, s.rR, s.entry.fill, st.pileScale, st.opacity)
         }
       }
 
-      // 3. Carve / splash + render bottom viewport pile
-      if (mouse.speed > 1 && mouse.y > fgCanvas.height - 95) {
-        for (let i = 0; i < bottomBins.length; i++) {
-          const bx = i * BIN_WIDTH
-          const d = Math.abs(bx - mouse.x)
-          if (d < 56 && bottomBins[i] > 0.6) {
-            const carve = Math.min(bottomBins[i], 1.5 + mouse.speed * 0.1)
-            bottomBins[i] -= carve
-            // Push snow slightly outward to wake edges
-            if (i > 1 && d > 28) bottomBins[i - 1] = Math.min(MAX_BOTTOM_HEIGHT, bottomBins[i - 1] + carve * 0.25)
-            if (i < bottomBins.length - 2 && d > 28) bottomBins[i + 1] = Math.min(MAX_BOTTOM_HEIGHT, bottomBins[i + 1] + carve * 0.25)
-            if (Math.random() < 0.5) spawnSplash(bx, fgCanvas.height - bottomBins[i], 2, 1.05)
+      // 3. Soft Gaussian wake displacement + bottom snow drift
+      if (mouse.speed > 1 && mouse.y > canvas.height - 90) {
+        const radius = 10
+        const centerIdx = Math.floor(mouse.x / BIN_WIDTH)
+        for (let offset = -radius; offset <= radius; offset++) {
+          const idx = centerIdx + offset
+          if (idx < 0 || idx >= bottomBins.length) continue
+          const g = Math.exp(-(offset * offset) / (2 * 16))
+          const indent = g * Math.min(1.8, 0.4 + mouse.speed * 0.04)
+          if (bottomBins[idx] > 0.4) {
+            bottomBins[idx] = Math.max(0, bottomBins[idx] - indent)
+          }
+          // Gentle displaced mounds at the wake edges
+          if (Math.abs(offset) >= 7 && Math.abs(offset) <= 10) {
+            bottomBins[idx] = Math.min(MAX_BOTTOM_HEIGHT, bottomBins[idx] + indent * 0.35)
           }
         }
+        if (Math.random() < 0.4) spawnPowderPuff(mouse.x, canvas.height - (bottomBins[centerIdx] || 0), 2)
       }
 
       if (isWinter) {
-        drawSnowPile(fgCtx, 0, fgCanvas.height, bottomBins, MAX_BOTTOM_HEIGHT, st.pileScale, st.opacity, 0, 0, fgCanvas.width, true)
+        drawBottomSnowPile(ctx, canvas.width, canvas.height, bottomBins, st.pileScale, st.opacity)
       } else {
         for (let i = 0; i < bottomBins.length; i += 2) {
           const h = bottomBins[i] * st.pileScale
           if (h < 1.1) continue
-          drawLeaf(fgCtx, i * BIN_WIDTH, fgCanvas.height - h * 0.45, Math.min(8.5, 4 + h * 0.22), (i * 0.9) % Math.PI, 0.95, LEAF_COLORS[i % LEAF_COLORS.length], st.opacity * 0.9)
+          drawLeaf(ctx, i * BIN_WIDTH, canvas.height - h * 0.45, Math.min(8, 4 + h * 0.2), (i * 0.9) % Math.PI, 0.95, LEAF_COLORS[i % LEAF_COLORS.length], st.opacity * 0.88)
         }
       }
 
-      // 4. Update & draw pooled splash particles
-      for (let i = 0; i < SPLASH_POOL_SIZE; i++) {
-        const sp = splashPool[i]
-        if (!sp.active) continue
-        sp.x += sp.vx
-        sp.y += sp.vy
-        sp.vy += 0.14
-        sp.rotation += sp.rotSpeed
-        sp.life -= sp.decay
-        if (sp.life <= 0 || sp.y > fgCanvas.height + 10) {
-          sp.active = false
+      // 4. Soft powder puff particles (low arc, high air drag)
+      for (let i = 0; i < PUFF_POOL_SIZE; i++) {
+        const p = puffPool[i]
+        if (!p.active) continue
+        p.x += p.vx
+        p.y += p.vy
+        p.vx *= 0.92 // heavy air drag
+        p.vy += 0.065 // gentle gravity settling back down
+        p.life -= p.decay
+        if (p.life <= 0 || p.y > canvas.height + 12) {
+          p.active = false
           continue
         }
         if (isWinter) {
-          fgCtx.fillStyle = `rgba(255, 255, 255, ${sp.life * st.opacity})`
-          fgCtx.beginPath()
-          fgCtx.arc(sp.x, sp.y, sp.r, 0, Math.PI * 2)
-          fgCtx.fill()
+          ctx.globalAlpha = p.life * 0.65 * st.opacity
+          ctx.drawImage(puffSprite, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2)
         } else {
-          drawLeaf(fgCtx, sp.x, sp.y, sp.r, sp.rotation, 0.85, sp.color, sp.life * st.opacity)
+          p.rotation += p.rotSpeed
+          drawLeaf(ctx, p.x, p.y, p.r, p.rotation, 0.85, p.color, p.life * st.opacity)
         }
       }
+      ctx.globalAlpha = 1
 
       mouse.vx *= 0.82
       mouse.vy *= 0.82
@@ -495,9 +463,10 @@ export default function SeasonalEffectsCanvas() {
 
     return () => {
       if (rafId) cancelAnimationFrame(rafId)
+      mo.disconnect()
       ro.disconnect()
       document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('scroll', refreshSurfaces)
+      window.removeEventListener('scroll', markDirty)
       window.removeEventListener('mousemove', onMove)
       window.removeEventListener('mouseleave', onLeave)
     }
@@ -506,9 +475,11 @@ export default function SeasonalEffectsCanvas() {
   if (activeSeason === 'none') return null
 
   return (
-    <>
-      <canvas ref={bgCanvasRef} aria-hidden="true" className="fixed inset-0 z-0 pointer-events-none" />
-      <canvas ref={fgCanvasRef} aria-hidden="true" className="fixed inset-0 z-[60] pointer-events-none" />
-    </>
+    <canvas
+      ref={canvasRef}
+      aria-hidden="true"
+      className="fixed inset-0 pointer-events-none"
+      style={{ zIndex: 9999 }}
+    />
   )
 }
