@@ -19,7 +19,7 @@ import { recordView } from './api'
 import About from './pages/About';
 import GoToTop from './components/GoToTop'
 import LocationEditorPage from './pages/LocationEditorPage';
-import SeasonalEffectsCanvas from './components/SeasonalEffectsCanvas';
+
 
 function getSafeDeviceInfo() {
   const ua = navigator.userAgent || '';
@@ -81,7 +81,6 @@ export default function App() {
   const location = useLocation()
   return (
     <>
-      <SeasonalEffectsCanvas />
       <Navbar />
       <ScrollToTop />
       <AnimatePresence mode="wait">
