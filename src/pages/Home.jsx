@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { getStats, getViewCount } from '../api'
-import { useDarkMode } from '../context/DarkModeContext'
+import { useDarkMode, useSeason } from '../context/DarkModeContext'
 import { TeamSection } from './About'
 import JoinNaturesClub from '../components/JoinNaturesClub'
 import ComplaintDashboard from '../components/ComplaintDashboard'
@@ -19,6 +19,15 @@ export default function Home() {
 
   const navigate = useNavigate()
   const [dark] = useDarkMode()
+
+  const { season } = useSeason()
+
+  const heroBackground =
+    season === 'winter'
+      ? 'linear-gradient(160deg, #07131e 0%, #102a3c 45%, #1d4d3a 100%)'
+      : season === 'autumn'
+        ? 'linear-gradient(160deg, #1f0e06 0%, #4a1e0c 45%, #7c2d12 100%)'
+        : 'linear-gradient(160deg, #0a140a 0%, #1a3618 40%, #2d5a27 100%)'
 
   useEffect(() => {
     getStats()
@@ -52,11 +61,8 @@ export default function Home() {
 
   return (
     <div
-      className="min-h-screen"
-      style={{
-        background:
-          'linear-gradient(160deg, #0a140a 0%, #1a3618 40%, #2d5a27 100%)'
-      }}
+      className="min-h-screen transition-colors duration-700"
+      style={{ background: heroBackground }}
     >
       {/* Hero Section */}
       <section className="relative min-h-screen flex flex-col items-center justify-center px-4 overflow-hidden">
