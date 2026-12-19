@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { useDarkMode } from '../context/DarkModeContext'
+import { useDarkMode, useSeason } from '../context/DarkModeContext'
 import { useState, useEffect, useRef } from 'react'
 
 const links = [
@@ -18,6 +18,15 @@ export default function Navbar() {
   const [dark, setDark] = useDarkMode()
   const [open, setOpen] = useState(false)
   const [showThemeModal, setShowThemeModal] = useState(false)  // ← NEW
+
+  const { season, setSeason, effectsEnabled, setEffectsEnabled } = useSeason()
+
+  const navGradient =
+    season === 'winter'
+      ? 'linear-gradient(90deg, #0f2a3d, #1f4d3a)'
+      : season === 'autumn'
+        ? 'linear-gradient(90deg, #431407, #9a3412)'
+        : 'linear-gradient(90deg, #1a3618, #2e5e25)'
 
   const [auth, setAuth] = useState({
     token: localStorage.getItem('token'),
@@ -163,19 +172,57 @@ export default function Navbar() {
               Choose theme
             </h3>
             <div className="space-y-4">
-              <label className="flex items-center gap-3 cursor-pointer">
-                <input type="radio" name="theme" value="light"
-                  checked={!dark}
-                  onChange={() => setDark(false)}
-                  className="w-5 h-5 accent-green-600" />
-                <span className="text-gray-800 dark:text-gray-200 text-base">Light</span>
-              </label>
-              <label className="flex items-center gap-3 cursor-pointer">
-                <input type="radio" name="theme" value="dark"
-                  checked={dark}
-                  onChange={() => setDark(true)}
-                  className="w-5 h-5 accent-green-600" />
-                <span className="text-gray-800 dark:text-gray-200 text-base">Dark</span>
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">
+                  Appearance
+                </p>
+                <div className="space-y-2">
+                  <label className="flex items-center gap-3 cursor-pointer">
+                    <input type="radio" name="theme" value="light"
+                      checked={!dark} onChange={() => setDark(false)}
+                      className="w-4 h-4 accent-green-600" />
+                    <span className="text-gray-800 dark:text-gray-200 text-sm">Light</span>
+                  </label>
+                  <label className="flex items-center gap-3 cursor-pointer">
+                    <input type="radio" name="theme" value="dark"
+                      checked={dark} onChange={() => setDark(true)}
+                      className="w-4 h-4 accent-green-600" />
+                    <span className="text-gray-800 dark:text-gray-200 text-sm">Dark</span>
+                  </label>
+                </div>
+              </div>
+            
+              <div className="pt-3 border-t border-gray-200 dark:border-gray-700">
+                <p className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">
+                  Season
+                </p>
+                <div className="space-y-2">
+                  {[
+                    { value: 'winter', label: '❄️ Winter (Christmas)' },
+                    { value: 'autumn', label: '🍂 Autumn' },
+                    { value: 'none',   label: '🌿 Classic' },
+                  ].map((opt) => (
+                    <label key={opt.value} className="flex items-center gap-3 cursor-pointer">
+                      <input type="radio" name="season" value={opt.value}
+                        checked={season === opt.value}
+                        onChange={() => setSeason(opt.value)}
+                        className="w-4 h-4 accent-green-600" />
+                      <span className="text-gray-800 dark:text-gray-200 text-sm">{opt.label}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+            
+              <label className="flex items-center justify-between pt-3 border-t border-gray-200 dark:border-gray-700 cursor-pointer">
+                <span className="text-gray-800 dark:text-gray-200 text-sm">
+                  Live falling effects
+                </span>
+                <input
+                  type="checkbox"
+                  checked={effectsEnabled}
+                  onChange={(e) => setEffectsEnabled(e.target.checked)}
+                  className="w-4 h-4 accent-green-600"
+                />
               </label>
             </div>
             <div className="flex justify-end mt-6">
