@@ -24,9 +24,9 @@ export default function Home() {
 
   const heroBackground =
     season === 'winter'
-      ? 'linear-gradient(160deg, #07131e 0%, #102a3c 45%, #1d4d3a 100%)'
+      ? 'linear-gradient(160deg, rgba(7,19,30,0.72) 0%, rgba(16,42,60,0.68) 45%, rgba(29,77,58,0.68) 100%)'
       : season === 'autumn'
-        ? 'linear-gradient(160deg, #1f0e06 0%, #4a1e0c 45%, #7c2d12 100%)'
+        ? 'linear-gradient(160deg, rgba(31,14,6,0.74) 0%, rgba(74,30,12,0.68) 45%, rgba(124,45,18,0.66) 100%)'
         : 'linear-gradient(160deg, #0a140a 0%, #1a3618 40%, #2d5a27 100%)'
 
   useEffect(() => {
