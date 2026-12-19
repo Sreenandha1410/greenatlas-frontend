@@ -19,15 +19,20 @@ export default function Home() {
 
   const navigate = useNavigate()
   const [dark] = useDarkMode()
-
   const { season } = useSeason()
-
+  
   const heroBackground =
     season === 'winter'
-      ? 'linear-gradient(160deg, rgba(7,19,30,0.72) 0%, rgba(16,42,60,0.68) 45%, rgba(29,77,58,0.68) 100%)'
+      ? dark
+        ? 'linear-gradient(160deg, #071321 0%, #0f2942 48%, #163e4a 100%)'
+        : 'linear-gradient(160deg, #1b3b5c 0%, #2c5b7f 52%, #3d758c 100%)'
       : season === 'autumn'
-        ? 'linear-gradient(160deg, rgba(31,14,6,0.74) 0%, rgba(74,30,12,0.68) 45%, rgba(124,45,18,0.66) 100%)'
-        : 'linear-gradient(160deg, #0a140a 0%, #1a3618 40%, #2d5a27 100%)'
+        ? dark
+          ? 'linear-gradient(160deg, #1c0d06 0%, #451a0a 48%, #7c2d12 100%)'
+          : 'linear-gradient(160deg, #7c2d12 0%, #b45309 52%, #c2410c 100%)'
+        : dark
+          ? 'linear-gradient(160deg, #071007 0%, #122612 45%, #1e3f1c 100%)'
+          : 'linear-gradient(160deg, #0a140a 0%, #1a3618 40%, #2d5a27 100%)'
 
   useEffect(() => {
     getStats()
@@ -61,7 +66,7 @@ export default function Home() {
 
   return (
     <div
-      className="min-h-screen transition-colors duration-700"
+      className="min-h-screen transition-[background] duration-500 ease-out"
       style={{ background: heroBackground }}
     >
       {/* Hero Section */}
