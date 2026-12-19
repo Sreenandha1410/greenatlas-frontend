@@ -10,9 +10,6 @@ export function DarkModeProvider({ children }) {
   const [season, setSeason] = useState(
     () => localStorage.getItem('season') || 'winter'
   )
-  const [effectsEnabled, setEffectsEnabled] = useState(
-    () => localStorage.getItem('season_effects') !== 'false'
-  )
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
@@ -27,14 +24,8 @@ export function DarkModeProvider({ children }) {
     localStorage.setItem('season', season)
   }, [season])
 
-  useEffect(() => {
-    localStorage.setItem('season_effects', String(effectsEnabled))
-  }, [effectsEnabled])
-
   return (
-    <DarkModeContext.Provider
-      value={[dark, setDark, season, setSeason, effectsEnabled, setEffectsEnabled]}
-    >
+    <DarkModeContext.Provider value={[dark, setDark, season, setSeason]}>
       {children}
     </DarkModeContext.Provider>
   )
@@ -46,6 +37,6 @@ export function useDarkMode() {
 }
 
 export function useSeason() {
-  const [, , season, setSeason, effectsEnabled, setEffectsEnabled] = useContext(DarkModeContext)
-  return { season, setSeason, effectsEnabled, setEffectsEnabled }
+  const [, , season, setSeason] = useContext(DarkModeContext)
+  return { season, setSeason }
 }
