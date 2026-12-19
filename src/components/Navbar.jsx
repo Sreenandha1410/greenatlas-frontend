@@ -22,9 +22,9 @@ export default function Navbar() {
 
   const navGradient =
     season === 'winter'
-      ? 'linear-gradient(90deg, #0f2a3d, #1f4d3a)'
+      ? 'linear-gradient(90deg, rgba(11, 30, 46, 0.92), rgba(22, 60, 48, 0.92))'
       : season === 'autumn'
-        ? 'linear-gradient(90deg, #431407, #9a3412)'
+        ? 'linear-gradient(90deg, rgba(67, 20, 7, 0.92), rgba(154, 52, 18, 0.92))'
         : 'linear-gradient(90deg, #1a3618, #2e5e25)'
 
   const [auth, setAuth] = useState({
@@ -32,7 +32,6 @@ export default function Navbar() {
     role: localStorage.getItem('role')
   })
 
-  // Sync auth state whenever navigating or when localStorage changes
   useEffect(() => {
     const syncAuth = () => {
       setAuth({
@@ -79,7 +78,7 @@ export default function Navbar() {
   return (
     <nav
       ref={navRef}
-      className="sticky top-0 z-50 shadow-md"
+      className="sticky top-0 z-50 shadow-md backdrop-blur-md"
       style={{ background: navGradient }}
     >
       <div className="max-w-screen-2xl mx-auto px-6 flex items-center justify-between h-16">
@@ -114,7 +113,6 @@ export default function Navbar() {
 
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-1 rounded-lg p-1 bg-white/5 border border-white/10">
-            {/* Light / Dark toggle */}
             <button
               onClick={() => setDark(!dark)}
               className="p-1.5 rounded-md text-slate-200 hover:text-white hover:bg-white/10 transition-colors"
@@ -126,7 +124,6 @@ export default function Navbar() {
 
             <span className="w-px h-4 bg-white/15" />
 
-            {/* Winter / Snow toggle */}
             <button
               onClick={() => setSeason(season === 'winter' ? 'none' : 'winter')}
               className={`p-1.5 rounded-md transition-colors ${
@@ -140,7 +137,6 @@ export default function Navbar() {
               <Snowflake className="w-4 h-4" />
             </button>
 
-            {/* Autumn / Leaves toggle */}
             <button
               onClick={() => setSeason(season === 'autumn' ? 'none' : 'autumn')}
               className={`p-1.5 rounded-md transition-colors ${
@@ -184,7 +180,7 @@ export default function Navbar() {
       {/* Mobile menu */}
       {open && (
         <div
-          className="md:hidden px-4 pb-4 space-y-1"
+          className="md:hidden px-4 pb-4 space-y-1 backdrop-blur-md"
           style={{ background: navGradient }}
         >
           {links.map(({ to, label }) => (
