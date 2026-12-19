@@ -207,7 +207,9 @@
   }
 }
 
-/* Smooth transitions between Light / Dark / Winter / Autumn / Classic */
+/* ══════════════════════════════════════════
+   SMOOTH THEME TRANSITIONS & LAYERING
+   ══════════════════════════════════════════ */
 html,
 body,
 .card,
@@ -217,14 +219,13 @@ body,
 .input,
 nav {
   transition:
-    background 0.45s ease,
-    background-color 0.45s ease,
-    border-color 0.45s ease,
-    box-shadow 0.45s ease,
-    color 0.35s ease;
+    background-color 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+    background 0.6s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.6s ease,
+    box-shadow 0.6s ease,
+    color 0.4s ease;
 }
 
-/* Keep main app content above the background falling snow/leaves canvas (z-0) */
 #root > nav,
 #root > div,
 #root > section,
@@ -233,106 +234,139 @@ nav {
   z-index: 10;
 }
 
-/* ══════════════════════════════════════════
-   WINTER / CHRISTMAS THEME (Frost Glass)
-   ══════════════════════════════════════════ */
-html.season-winter body {
-  background: linear-gradient(180deg, #0b1826 0%, #10253a 100%);
-  color: #eef6ff;
-}
-html.season-winter:not(.dark) body {
-  background: linear-gradient(180deg, #d8eaf8 0%, #edf5fc 100%);
-  color: #102437;
+@keyframes frost-shimmer {
+  0%   { transform: translateX(-120%) skewX(-18deg); }
+  100% { transform: translateX(220%) skewX(-18deg); }
 }
 
-/* Frosted, partially translucent cards so background snow shows behind */
+/* ══════════════════════════════════════════
+   WINTER / CHRISTMAS THEME (Frosted Glass)
+   ══════════════════════════════════════════ */
+html.season-winter body {
+  background: linear-gradient(180deg, #d7e9f8 0%, #edf5fc 100%);
+  color: #102437;
+}
+html.season-winter.dark body {
+  background: linear-gradient(180deg, #091522 0%, #0d1d2f 100%);
+  color: #eef6ff;
+}
+
 html.season-winter .card,
 html.season-winter .card-clay {
-  background: rgba(255, 255, 255, 0.58) !important;
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.72) !important;
+  position: relative;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.56) !important;
+  backdrop-filter: blur(12px) saturate(140%);
+  -webkit-backdrop-filter: blur(12px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.6) !important;
   box-shadow:
-    0 8px 32px rgba(32, 92, 150, 0.12),
+    0 10px 30px rgba(32, 92, 150, 0.12),
     inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 html.season-winter.dark .card,
 html.season-winter.dark .card-clay {
-  background: rgba(18, 30, 46, 0.58) !important;
-  border: 1px solid rgba(186, 226, 255, 0.24) !important;
+  background: rgba(16, 28, 44, 0.56) !important;
+  border: 1px solid rgba(255, 255, 255, 0.18) !important;
   box-shadow:
-    0 8px 32px rgba(0, 0, 0, 0.35),
-    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    0 10px 32px rgba(0, 0, 0, 0.36),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
-/* Frost on search bars & inputs */
+/* Frost shimmer sweep on hover */
+html.season-winter .card::after,
+html.season-winter .card-clay::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.28),
+    transparent
+  );
+  transform: translateX(-140%) skewX(-18deg);
+  opacity: 0;
+}
+html.season-winter .card:hover::after,
+html.season-winter .card-clay:hover::after {
+  opacity: 1;
+  animation: frost-shimmer 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 html.season-winter .input {
-  background: rgba(255, 255, 255, 0.55);
+  background: rgba(255, 255, 255, 0.54);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border-color: rgba(186, 224, 255, 0.75);
+  border-color: rgba(186, 224, 255, 0.7);
 }
 html.season-winter.dark .input {
-  background: rgba(16, 28, 44, 0.62);
-  border-color: rgba(160, 210, 255, 0.3);
+  background: rgba(14, 25, 40, 0.58);
+  border-color: rgba(186, 224, 255, 0.26);
   color: #edf6ff;
 }
 
-/* Frost shimmer on buttons */
 html.season-winter .btn-primary {
-  background: linear-gradient(135deg, rgba(46, 107, 63, 0.88), rgba(29, 78, 49, 0.9));
+  background: linear-gradient(135deg, rgba(42, 102, 62, 0.88), rgba(26, 74, 48, 0.92));
   backdrop-filter: blur(10px);
-  border: 1px solid rgba(210, 238, 255, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.38);
   box-shadow:
     0 4px 16px rgba(130, 195, 255, 0.25),
-    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 html.season-winter .btn-secondary {
-  background: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.26);
   backdrop-filter: blur(10px);
-  border-color: rgba(160, 214, 255, 0.65);
+  border-color: rgba(160, 214, 255, 0.6);
 }
 
 /* ══════════════════════════════════════════
-   AUTUMN THEME (Warm Glass & Amber)
+   AUTUMN THEME (Warm Amber & Golden Hour)
    ══════════════════════════════════════════ */
 html.season-autumn body {
-  background: linear-gradient(180deg, #f9e6cf 0%, #f5d8b8 100%);
+  background: linear-gradient(180deg, #fae8d2 0%, #f5d8b8 100%);
+  color: #2b1810;
 }
 html.season-autumn.dark body {
   background: linear-gradient(180deg, #1b110b 0%, #120b07 100%);
+  color: #fdebd8;
 }
 
 html.season-autumn .card,
 html.season-autumn .card-clay {
-  background: rgba(255, 248, 238, 0.62) !important;
+  background: rgba(255, 248, 238, 0.6) !important;
   backdrop-filter: blur(12px) saturate(130%);
   -webkit-backdrop-filter: blur(12px) saturate(130%);
   border: 1px solid rgba(217, 119, 6, 0.28) !important;
-  box-shadow: 0 8px 26px rgba(180, 83, 9, 0.12);
+  box-shadow: 0 8px 28px rgba(180, 83, 9, 0.14);
+}
+html.season-autumn .card:hover,
+html.season-autumn .card-clay:hover {
+  border-color: rgba(217, 119, 6, 0.5) !important;
+  box-shadow: 0 12px 32px rgba(180, 83, 9, 0.22);
 }
 
 html.season-autumn.dark .card,
 html.season-autumn.dark .card-clay {
-  background: rgba(34, 20, 12, 0.64) !important;
-  border-color: rgba(245, 158, 11, 0.26) !important;
+  background: rgba(34, 20, 12, 0.62) !important;
+  border-color: rgba(245, 158, 11, 0.28) !important;
 }
 
 html.season-autumn .input {
-  background: rgba(255, 248, 238, 0.6);
+  background: rgba(255, 248, 238, 0.58);
   backdrop-filter: blur(10px);
   border-color: rgba(217, 119, 6, 0.35);
 }
 
 html.season-autumn .btn-primary {
   background: linear-gradient(135deg, rgba(217, 119, 6, 0.92), rgba(180, 83, 9, 0.92));
-  border: 1px solid rgba(254, 215, 170, 0.4);
-  box-shadow: 0 4px 14px rgba(180, 83, 9, 0.32);
+  border: 1px solid rgba(254, 215, 170, 0.42);
+  box-shadow: 0 4px 16px rgba(180, 83, 9, 0.34);
 }
-
 html.season-autumn .btn-secondary {
-  background: rgba(255, 247, 237, 0.35);
+  background: rgba(255, 247, 237, 0.34);
   backdrop-filter: blur(8px);
   border-color: #d97706;
   color: #b45309;
