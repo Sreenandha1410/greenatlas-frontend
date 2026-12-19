@@ -1,6 +1,7 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useDarkMode, useSeason } from '../context/DarkModeContext'
 import { useState, useEffect, useRef } from 'react'
+import { Sun, Moon, Snowflake, Leaf } from 'lucide-react'
 
 const links = [
   { to: '/',        label: 'Home'    },
@@ -16,8 +17,8 @@ export default function Navbar() {
   const { pathname } = useLocation()
   const navigate     = useNavigate()
   const [dark, setDark] = useDarkMode()
+  const { season, setSeason } = useSeason()
   const [open, setOpen] = useState(false)
-  const [showThemeModal, setShowThemeModal] = useState(false)  // ← NEW
 
   const { season, setSeason, effectsEnabled, setEffectsEnabled } = useSeason()
 
@@ -108,14 +109,47 @@ export default function Navbar() {
           ))}
         </ul>
 
-        <div className="flex items-center gap-2">
-
-          {/* Theme button */}
-          <button onClick={() => setShowThemeModal(true)}
-            className="p-2 rounded-lg text-green-100 hover:bg-white/10 transition-colors text-sm font-medium"
-            aria-label="Choose theme">
-             Theme
+        <div className="flex items-center gap-1 rounded-lg p-1 bg-white/5 border border-white/10">
+          {/* Light / Dark toggle */}
+          <button
+            onClick={() => setDark(!dark)}
+            className="p-1.5 rounded-md text-slate-200 hover:text-white hover:bg-white/10 transition-colors"
+            aria-label={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+            title={dark ? 'Light mode' : 'Dark mode'}
+          >
+            {dark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
           </button>
+        
+          <span className="w-px h-4 bg-white/15" />
+        
+          {/* Winter / Snow toggle */}
+          <button
+            onClick={() => setSeason(season === 'winter' ? 'none' : 'winter')}
+            className={`p-1.5 rounded-md transition-colors ${
+              season === 'winter'
+                ? 'bg-white/20 text-white'
+                : 'text-slate-300 hover:text-white hover:bg-white/10'
+            }`}
+            aria-label="Toggle winter theme"
+            title={season === 'winter' ? 'Turn off winter theme' : 'Winter theme'}
+          >
+            <Snowflake className="w-4 h-4" />
+          </button>
+        
+          {/* Autumn / Leaves toggle */}
+          <button
+            onClick={() => setSeason(season === 'autumn' ? 'none' : 'autumn')}
+            className={`p-1.5 rounded-md transition-colors ${
+              season === 'autumn'
+                ? 'bg-white/20 text-white'
+                : 'text-slate-300 hover:text-white hover:bg-white/10'
+            }`}
+            aria-label="Toggle autumn theme"
+            title={season === 'autumn' ? 'Turn off autumn theme' : 'Autumn theme'}
+          >
+            <Leaf className="w-4 h-4" />
+          </button>
+        </div>
 
           {isLoggedIn && role === 'admin' && (
             <Link to="/admin"
@@ -163,7 +197,7 @@ export default function Navbar() {
       )}
 
       {/* Theme Modal */}
-      {showThemeModal && (
+  {/* {showThemeModal && (
         <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[200]"
              onClick={() => setShowThemeModal(false)}>
           <div className="bg-white dark:bg-gray-900 rounded-2xl p-6 shadow-2xl w-72"
@@ -233,7 +267,7 @@ export default function Navbar() {
             </div>
           </div>
         </div>
-      )}
+      )} */}
     </nav>
   )
 }
