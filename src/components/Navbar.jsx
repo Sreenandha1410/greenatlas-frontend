@@ -90,24 +90,21 @@ export default function Navbar() {
             className="h-10 w-10 object-contain"
           />
           <span
-            className="font-display text-lg font-semibold tracking-wide transition-all duration-500"
+            className="font-display text-lg font-semibold tracking-wide transition-[color,text-shadow] duration-500"
             style={
               season === 'winter'
                 ? {
-                    background: 'linear-gradient(180deg, #ffffff 0%, #dbeafe 65%, #93c5fd 100%)',
-                    WebkitBackgroundClip: 'text',
-                    WebkitTextFillColor: 'transparent',
-                    filter: 'drop-shadow(0 0 8px rgba(186, 230, 253, 0.55))',
+                    color: '#f0f9ff',
+                    textShadow: '0 0 10px rgba(186, 230, 253, 0.8), 0 1px 2px rgba(125, 211, 252, 0.5)',
                   }
                 : season === 'autumn'
                   ? {
-                      background: 'linear-gradient(180deg, #fef3c7 0%, #fbbf24 55%, #ea580c 100%)',
-                      WebkitBackgroundClip: 'text',
-                      WebkitTextFillColor: 'transparent',
-                      filter: 'drop-shadow(0 0 8px rgba(245, 158, 11, 0.45))',
+                      color: '#fef3c7',
+                      textShadow: '0 0 10px rgba(245, 158, 11, 0.7), 0 1px 2px rgba(234, 88, 12, 0.5)',
                     }
                   : {
                       color: '#ffffff',
+                      textShadow: 'none',
                     }
             }
           >
