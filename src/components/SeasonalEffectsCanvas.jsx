@@ -3,12 +3,13 @@ import { useSeason } from '../context/DarkModeContext'
 
 export const SEASONAL_CONFIG = {
   snow: {
-    accumulationPerFlake: 0.75,   // Lower = slower buildup from falling snow
-    regrowthSpeed: 0.128,         // Lower = slower healing of splashed gaps
-    maxDriftHeight: 15,           // Max pixel height of bottom snow bank
-    splashVelocityScale: 1.45,    // Higher = livelier, faster snow kicks
-    splashBlurRadius: 0,          // Keep 0 for crisp snow crystals (no shadowBlur!)
-    splashOpacity: 0.85,          // Semi-translucent snow grains
+    accumulationPerFlake: 0.35,      // Card snow buildup rate
+    bottomAccumulationPerFlake: 0.14, // Slower buildup for bottom drift alone
+    regrowthSpeed: 0.0012,           // Much slower healing of cleared bottom gaps
+    maxDriftHeight: 38,              // Allows taller rolling hill peaks
+    splashVelocityScale: 1.0,
+    splashBlurRadius: 0,             // Crisp crystals (no blur)
+    splashOpacity: 0.9,              // Clearly visible snow crystals
   },
   autumn: {
     leafCountDesktop: 64,
@@ -112,9 +113,10 @@ function createSeededBottomBins(width) {
   return Array.from({ length: count }, (_, i) => {
     const t = i / Math.max(1, count - 1)
     return (
-      15 +
-      Math.sin(t * Math.PI * 3.5 + 0.4) * 4 +
-      Math.sin(t * Math.PI * 9.0 + 1.2) * 2.2
+      14 +
+      Math.sin(t * Math.PI * 2.2 + 0.3) * 8 +
+      Math.sin(t * Math.PI * 5.6 + 1.4) * 5.5 +
+      Math.sin(t * Math.PI * 11.0 + 0.7) * 2.2
     )
   })
 }
@@ -172,7 +174,7 @@ function drawCardSnowCap(ctx, rect, rL, rR, bins, scale, opacity) {
   const w = rect.width
   const cL = Math.min(rL, w / 2, rect.height / 2)
   const cR = Math.min(rR, w / 2, rect.height / 2)
-  const steps = 10
+  const steps = 12
 
   const hLeftEdge = (bins[0] || 0) * scale
   const hRightEdge = (bins[bins.length - 1] || 0) * scale
@@ -181,10 +183,10 @@ function drawCardSnowCap(ctx, rect, rL, rR, bins, scale, opacity) {
   const rcX = x + w - cR
   const rcY = y + cR
 
-  const startAngleL = -Math.PI + (15 * Math.PI) / 180
-  const endAngleL = -Math.PI / 2
-  const startAngleR = -Math.PI / 2
-  const endAngleR = -(15 * Math.PI) / 180
+  // Symmetrical corner arc ranges: side curve -> top flat edge
+  const sideL = -Math.PI + (12 * Math.PI) / 180
+  const topAngle = -Math.PI / 2
+  const sideR = -(12 * Math.PI) / 180
 
   ctx.save()
   ctx.shadowColor = `rgba(15, 23, 42, ${0.15 * opacity})`
@@ -193,9 +195,10 @@ function drawCardSnowCap(ctx, rect, rL, rR, bins, scale, opacity) {
 
   ctx.beginPath()
 
+  // Bottom/inner contour tracing the exact outer card border
   if (cL > 0) {
     for (let i = 0; i <= steps; i++) {
-      const a = startAngleL + (endAngleL - startAngleL) * (i / steps)
+      const a = sideL + (topAngle - sideL) * (i / steps)
       const px = lcX + cL * Math.cos(a)
       const py = lcY + cL * Math.sin(a)
       if (i === 0) ctx.moveTo(px, py)
@@ -209,15 +212,16 @@ function drawCardSnowCap(ctx, rect, rL, rR, bins, scale, opacity) {
 
   if (cR > 0) {
     for (let i = 1; i <= steps; i++) {
-      const a = startAngleR + (endAngleR - startAngleR) * (i / steps)
+      const a = topAngle + (sideR - topAngle) * (i / steps)
       ctx.lineTo(rcX + cR * Math.cos(a), rcY + cR * Math.sin(a))
     }
   }
 
+  // Top/outer contour: right corner (t=1 side -> t=0 top)
   if (cR > 0) {
     for (let i = steps; i >= 0; i--) {
       const t = i / steps
-      const a = startAngleR + (endAngleR - startAngleR) * t
+      const a = topAngle + (sideR - topAngle) * t
       const h = hRightEdge * Math.cos(t * (Math.PI / 2))
       ctx.lineTo(rcX + (cR + h) * Math.cos(a), rcY + (cR + h) * Math.sin(a))
     }
@@ -225,6 +229,7 @@ function drawCardSnowCap(ctx, rect, rL, rR, bins, scale, opacity) {
     ctx.lineTo(x + w, y - hRightEdge)
   }
 
+  // Flat top section (right -> left)
   const flatW = Math.max(1, w - cL - cR)
   for (let i = bins.length - 1; i >= 0; i--) {
     const px = x + cL + (i / (bins.length - 1)) * flatW
@@ -232,10 +237,11 @@ function drawCardSnowCap(ctx, rect, rL, rR, bins, scale, opacity) {
     ctx.lineTo(px, py)
   }
 
+  // Left corner (t=0 top -> t=1 side), exact mirror of right corner
   if (cL > 0) {
     for (let i = steps; i >= 0; i--) {
       const t = 1 - i / steps
-      const a = startAngleL + (endAngleL - startAngleL) * (i / steps)
+      const a = sideL + (topAngle - sideL) * (i / steps)
       const h = hLeftEdge * Math.cos(t * (Math.PI / 2))
       ctx.lineTo(lcX + (cL + h) * Math.cos(a), lcY + (cL + h) * Math.sin(a))
     }
@@ -325,11 +331,11 @@ export default function SeasonalEffectsCanvas() {
 
     const resize = () => {
       const dpr = window.devicePixelRatio || 1
-      vw = window.innerWidth
+      vw = document.documentElement.clientWidth
       vh = Math.max(window.innerHeight, vvp ? Math.ceil(vvp.height + vvp.offsetTop) : 0)
       canvas.width = Math.floor(vw * dpr)
       canvas.height = Math.floor(vh * dpr)
-      canvas.style.width = '100vw'
+      canvas.style.width = '100%'
       canvas.style.height = '100lvh'
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
       dirtySurfaces = true
@@ -442,13 +448,13 @@ export default function SeasonalEffectsCanvas() {
         p.active = true
         p.x = x + (Math.random() - 0.5) * 12
         p.y = y - Math.random() * 2
-        p.vx = (mouse.vx * 0.35 + (Math.random() - 0.5) * 3.8) * velScale
-        p.vy = -(Math.random() * 4.0 + 3.5) * velScale * 0.65
-        p.r = isWinter ? Math.random() * 2 + 1.5 : Math.random() * 3.5 + 2.5
+        p.vx = mouse.vx * 0.25 + (Math.random() - 0.5) * 4.8 * velScale
+        p.vy = -(Math.random() * 1.4 + 0.6) * velScale // short lift, falls to the sides
+        p.r = isWinter ? Math.random() * 1.8 + 1.4 : Math.random() * 3.5 + 2.5
         p.life = 1
         p.decay = isWinter ? 0.02 + Math.random() * 0.015 : 0.016
         p.tint = Math.random() > 0.45 ? '255, 255, 255' : '241, 245, 249'
-        p.alpha = isWinter ? 0.55 + Math.random() * 0.2 : 0.85
+        p.alpha = isWinter ? 0.85 : 0.85
         p.sides = 5 + Math.floor(Math.random() * 3)
         p.rotation = Math.random() * Math.PI * 2
         p.rotSpeed = (Math.random() - 0.5) * 0.22
@@ -502,16 +508,16 @@ export default function SeasonalEffectsCanvas() {
       }
 
       if (cy > vh - 80) {
-        const radius = isTap ? 6 : 10
+        const radius = isTap ? 8 : 13
         const centerIdx = Math.floor(cx / BIN_WIDTH)
         for (let offset = -radius; offset <= radius; offset++) {
           const idx = centerIdx + offset
           if (idx < 0 || idx >= bottomBins.length) continue
-          const g = Math.exp(-(offset * offset) / (2 * (isTap ? 6 : 16)))
-          const indent = g * (isTap ? 2.4 : Math.min(1.6, 0.35 + mouse.speed * 0.04))
+          const g = Math.exp(-(offset * offset) / (2 * (isTap ? 10 : 28)))
+          const indent = g * (isTap ? 4.8 : Math.min(4.2, 1.4 + mouse.speed * 0.1))
           bottomBins[idx] = Math.max(0, bottomBins[idx] - indent)
           if (Math.abs(offset) >= radius - 3 && Math.abs(offset) <= radius) {
-            bottomBins[idx] = Math.min(SEASONAL_CONFIG.snow.maxDriftHeight, bottomBins[idx] + indent * 0.35)
+            bottomBins[idx] = Math.min(SEASONAL_CONFIG.snow.maxDriftHeight, bottomBins[idx] + indent * 0.28)
           }
         }
         spawnPowderPuff(cx, vh - (bottomBins[centerIdx] || 0), isTap ? 5 : 3)
@@ -612,7 +618,10 @@ export default function SeasonalEffectsCanvas() {
       if (paused) { rafId = null; return }
       time += 0.016
       if (dirtySurfaces) refreshSurfaces()
-
+      
+      if (bi >= 0 && bi < bottomBins.length && bottomBins[bi] < SEASONAL_CONFIG.snow.maxDriftHeight) {
+        bottomBins[bi] += SEASONAL_CONFIG.snow.bottomAccumulationPerFlake
+      }
       const st = stateRef.current
       if (st.exiting) {
         const p = Math.min(1, (performance.now() - st.exitStart) / 800)
@@ -724,10 +733,11 @@ export default function SeasonalEffectsCanvas() {
           const total = Math.max(1, bottomBins.length - 1)
           for (let i = 0; i < bottomBins.length; i++) {
             const t = i / total
-            const baseline =
-              18 +
-              Math.sin(t * Math.PI * 3.5 + 0.4) * 3.5 +
-              Math.sin(t * Math.PI * 9.0 + 1.2) * 1.8
+           const baseline =
+              14 +
+              Math.sin(t * Math.PI * 2.2 + 0.3) * 8 +
+              Math.sin(t * Math.PI * 5.6 + 1.4) * 5.5 +
+              Math.sin(t * Math.PI * 11.0 + 0.7) * 2.2
             if (bottomBins[i] < baseline) {
               bottomBins[i] += (baseline - bottomBins[i]) * SEASONAL_CONFIG.snow.regrowthSpeed
             }
@@ -766,8 +776,8 @@ export default function SeasonalEffectsCanvas() {
         if (!p.active) continue
         p.x += p.vx
         p.y += p.vy
-        p.vx *= 0.96
-        p.vy += 0.22
+        p.vx *= 0.94
+        p.vy += 0.34 // realistic gravity pulling crystals to the sides and down
         p.rotation += p.rotSpeed
         p.life -= p.decay
         if (p.life <= 0 || p.y > vh + 14) {
@@ -836,7 +846,7 @@ export default function SeasonalEffectsCanvas() {
         position: 'fixed',
         top: 0,
         left: 0,
-        width: '100vw',
+        width: '100%',
         height: '100lvh',
         minHeight: 'calc(100% + env(safe-area-inset-bottom, 0px))',
         pointerEvents: 'none',
