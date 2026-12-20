@@ -6,7 +6,7 @@ export const SEASONAL_CONFIG = {
     accumulationPerFlake: 0.75,      // Card snow buildup rate
     bottomAccumulationPerFlake: 0.04, // Slower buildup for bottom drift alone
     regrowthSpeed: 0.0024,           // Much slower healing of cleared bottom gaps
-    maxDriftHeight: 58,              // Allows taller rolling hill peaks
+    maxDriftHeight: 175,              // Allows taller rolling hill peaks
     splashVelocityScale: 1.5,
     splashBlurRadius: 3,             // Crisp crystals (no blur)
     splashOpacity: 0.9,              // Clearly visible snow crystals
