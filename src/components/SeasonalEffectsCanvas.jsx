@@ -619,9 +619,6 @@ export default function SeasonalEffectsCanvas() {
       time += 0.016
       if (dirtySurfaces) refreshSurfaces()
       
-      if (bi >= 0 && bi < bottomBins.length && bottomBins[bi] < SEASONAL_CONFIG.snow.maxDriftHeight) {
-        bottomBins[bi] += SEASONAL_CONFIG.snow.bottomAccumulationPerFlake
-      }
       const st = stateRef.current
       if (st.exiting) {
         const p = Math.min(1, (performance.now() - st.exitStart) / 800)
@@ -663,7 +660,7 @@ export default function SeasonalEffectsCanvas() {
           if (isWinter) {
             const bi = Math.floor(p.x / BIN_WIDTH)
             if (bi >= 0 && bi < bottomBins.length && bottomBins[bi] < SEASONAL_CONFIG.snow.maxDriftHeight) {
-              bottomBins[bi] += SEASONAL_CONFIG.snow.accumulationPerFlake
+              bottomBins[bi] += SEASONAL_CONFIG.snow.bottomAccumulationPerFlake
             }
           } else if (groundLeaves.length < SEASONAL_CONFIG.autumn.maxGroundLeaves) {
             groundLeaves.push({
