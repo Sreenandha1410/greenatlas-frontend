@@ -89,7 +89,28 @@ export default function Navbar() {
             alt="Green Atlas Logo"
             className="h-10 w-10 object-contain"
           />
-          <span className="font-display text-white text-lg font-semibold tracking-wide">
+          <span
+            className="font-display text-lg font-semibold tracking-wide transition-all duration-500"
+            style={
+              season === 'winter'
+                ? {
+                    background: 'linear-gradient(180deg, #ffffff 0%, #dbeafe 65%, #93c5fd 100%)',
+                    WebkitBackgroundClip: 'text',
+                    WebkitTextFillColor: 'transparent',
+                    filter: 'drop-shadow(0 0 8px rgba(186, 230, 253, 0.55))',
+                  }
+                : season === 'autumn'
+                  ? {
+                      background: 'linear-gradient(180deg, #fef3c7 0%, #fbbf24 55%, #ea580c 100%)',
+                      WebkitBackgroundClip: 'text',
+                      WebkitTextFillColor: 'transparent',
+                      filter: 'drop-shadow(0 0 8px rgba(245, 158, 11, 0.45))',
+                    }
+                  : {
+                      color: '#ffffff',
+                    }
+            }
+          >
             Green Atlas
           </span>
         </Link>
