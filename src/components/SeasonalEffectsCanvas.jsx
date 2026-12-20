@@ -4,10 +4,10 @@ import { useSeason } from '../context/DarkModeContext'
 export const SEASONAL_CONFIG = {
   snow: {
     accumulationPerFlake: 0.55,   // Lower = slower buildup from falling snow
-    regrowthSpeed: 0.016,         // Lower = slower healing of splashed gaps
+    regrowthSpeed: 0.032,         // Lower = slower healing of splashed gaps
     maxDriftHeight: 15,           // Max pixel height of bottom snow bank
-    splashVelocityScale: 2.45,    // Higher = livelier, faster snow kicks
-    splashBlurRadius: 15,          // Keep 0 for crisp snow crystals (no shadowBlur!)
+    splashVelocityScale: 0.45,    // Higher = livelier, faster snow kicks
+    splashBlurRadius: 0,          // Keep 0 for crisp snow crystals (no shadowBlur!)
     splashOpacity: 0.35,          // Semi-translucent snow grains
   },
   autumn: {
