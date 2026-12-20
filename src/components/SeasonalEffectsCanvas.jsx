@@ -12,9 +12,9 @@ export const SEASONAL_CONFIG = {
     splashOpacity: 0.9,              // Clearly visible snow crystals
   },
   autumn: {
-    leafCountDesktop: 132,
-    leafCountMobile: 96,
-    maxGroundLeaves: 135,
+    leafCountDesktop: 96,
+    leafCountMobile: 64,
+    maxGroundLeaves: 105,
     swirlRadius: 65,
     swirlForce: 3.5,
   },
