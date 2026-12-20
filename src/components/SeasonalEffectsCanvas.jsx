@@ -3,20 +3,20 @@ import { useSeason } from '../context/DarkModeContext'
 
 export const SEASONAL_CONFIG = {
   snow: {
-    accumulationPerFlake: 0.35,      // Card snow buildup rate
-    bottomAccumulationPerFlake: 0.14, // Slower buildup for bottom drift alone
-    regrowthSpeed: 0.0012,           // Much slower healing of cleared bottom gaps
-    maxDriftHeight: 38,              // Allows taller rolling hill peaks
-    splashVelocityScale: 1.0,
-    splashBlurRadius: 0,             // Crisp crystals (no blur)
+    accumulationPerFlake: 0.75,      // Card snow buildup rate
+    bottomAccumulationPerFlake: 0.04, // Slower buildup for bottom drift alone
+    regrowthSpeed: 0.0024,           // Much slower healing of cleared bottom gaps
+    maxDriftHeight: 58,              // Allows taller rolling hill peaks
+    splashVelocityScale: 1.5,
+    splashBlurRadius: 3,             // Crisp crystals (no blur)
     splashOpacity: 0.9,              // Clearly visible snow crystals
   },
   autumn: {
-    leafCountDesktop: 64,
-    leafCountMobile: 35,
+    leafCountDesktop: 132,
+    leafCountMobile: 96,
     maxGroundLeaves: 135,
-    swirlRadius: 80,
-    swirlForce: 4.5,
+    swirlRadius: 65,
+    swirlForce: 3.5,
   },
 }
 
