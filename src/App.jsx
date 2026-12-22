@@ -14,7 +14,7 @@ import Gallery from './pages/Gallery';
 import { AnimatePresence } from 'framer-motion'
 import { useLocation } from 'react-router-dom'
 import PageTransition from './components/PageTransition'
-import { useEffect, useCallback } from 'react'
+import { useEffect } from 'react'
 import { recordView } from './api'
 import About from './pages/About';
 import GoToTop from './components/GoToTop'
@@ -56,23 +56,26 @@ function ScrollToTop() {
 
   // Record 1 visit per visitor session (NOT on every internal route click)
   useEffect(() => {
-    const sessionKey = 'ga_visit_logged';
-    if (!sessionStorage.getItem(sessionKey)) {
-      sessionStorage.setItem(sessionKey, '1');
+  const sessionKey = 'ga_visit_logged';
+  try {
+    if (sessionStorage.getItem(sessionKey)) return;
+    sessionStorage.setItem(sessionKey, '1');
+  } catch {
+    // Proceed without crashing if sessionStorage is unavailable
+  }
 
-      const isQR = pathname.startsWith('/trees/') || window.location.search.includes('qr');
-      const source = isQR ? 'qr' : 'web';
-      const { device_type, os, browser } = getSafeDeviceInfo();
+  const isQR = pathname.startsWith('/trees/') || window.location.search.includes('qr');
+  const source = isQR ? 'qr' : 'web';
+  const { device_type, os, browser } = getSafeDeviceInfo();
 
-      recordView({
-        path: pathname,
-        source,
-        device_type,
-        os,
-        browser,
-      }).catch(() => {});
-    }
-  }, []);
+  recordView({
+    path: pathname,
+    source,
+    device_type,
+    os,
+    browser,
+  }).catch(() => {});
+}, []);
 
   return null;
 }
