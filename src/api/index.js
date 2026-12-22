@@ -36,22 +36,32 @@ api.interceptors.response.use(
   }
 );
 
+const enc = encodeURIComponent;
+
+// Safe interceptor with try/catch
+api.interceptors.request.use((cfg) => {
+  try {
+    const token = localStorage.getItem('token');
+    if (token) cfg.headers.Authorization = `Bearer ${token}`;
+  } catch {
+    // Ignore storage access errors
+  }
+  return cfg;
+});
+
 // ==================== TREES ====================
 
 export const getTrees = (params) =>
   api.get('/trees', { params });
 
-export const getTree = (id) =>
-  api.get(`/trees/${id}`);
+export const getTree = (id) => api.get(`/trees/${enc(id)}`);
 
 export const addTree = (data) =>
   api.post('/trees', data);
 
-export const updateTree = (id, data) =>
-  api.put(`/trees/${id}`, data);
+export const updateTree = (id, data) => api.put(`/trees/${enc(id)}`, data);
 
-export const deleteTree = (id) =>
-  api.delete(`/trees/${id}`);
+export const deleteTree = (id) => api.delete(`/trees/${enc(id)}`);
 
 export const getStats = () =>
   api.get('/trees/stats');
@@ -59,30 +69,24 @@ export const getStats = () =>
 export const getDetailedStats = () =>
   api.get('/trees/stats/detailed');
 
-export const getTreeQR = (id) =>
-  api.get(`/trees/${id}/qr`);
+export const getTreeQR = (id) => api.get(`/trees/${enc(id)}/qr`);
 
 export const getNearbyTrees = (id, radius) =>
-  api.get(`/trees/${id}/nearby`, {
-    params: { radius },
-  });
+  api.get(`/trees/${enc(id)}/nearby`, { params: { radius } });
 
 // ==================== SPECIES ====================
 
 export const getSpecies = () =>
   api.get('/species');
 
-export const getSpeciesOne = (name) =>
-  api.get(`/species/${name}`);
+export const getSpeciesOne = (name) => api.get(`/species/${enc(name)}`);
 
 export const addSpecies = (data) =>
   api.post('/species', data);
 
-export const updateSpecies = (id, data) =>
-  api.put(`/species/${id}`, data);
+export const updateSpecies = (id, data) => api.put(`/species/${enc(id)}`, data);
 
-export const deleteSpecies = (id) =>
-  api.delete(`/species/${id}`);
+export const deleteSpecies = (id) => api.delete(`/species/${enc(id)}`);
 
 // ==================== AREAS ====================
 
@@ -111,14 +115,12 @@ export const changePassword = (data) =>
 
 // ==================== IMAGES ====================
 
-export const getTreeImages = (id) =>
-  api.get(`/trees/${id}/images`);
+export const getTreeImages = (id) => api.get(`/trees/${enc(id)}/images`);
 
-export const addTreeImage = (id, data) =>
-  api.post(`/trees/${id}/images`, data);
+export const addTreeImage = (id, data) => api.post(`/trees/${enc(id)}/images`, data);
 
 export const deleteTreeImage = (id, imgId) =>
-  api.delete(`/trees/${id}/images/${imgId}`);
+  api.delete(`/trees/${enc(id)}/images/${enc(imgId)}`);
 
 export const uploadImage = (formData) =>
   api.post('/trees/upload', formData, {
@@ -143,7 +145,7 @@ export const getComplaints = () =>
   api.get('/complaints');
 
 export const updateComplaintStatus = (id, data) =>
-  api.put(`/complaints/${id}/status`, data);
+  api.put(`/complaints/${enc(id)}/status`, data);
 
 // ==================== EXPORT ====================
 
@@ -182,9 +184,6 @@ export const exportTable = async (tableName, format = 'csv') => {
     const token = localStorage.getItem('token');
     const response = await api.get(`/trees/export/table/${encodeURIComponent(tableName)}`, {
       params: { format },
-      headers: {
-        Authorization: token ? `Bearer ${token}` : ''
-      },
       responseType: 'blob'
     });
 
@@ -244,10 +243,12 @@ export const getBoardStats = () => api.get('/boards/stats');
 export const getMissingBoards = () => api.get('/boards/missing');
 export const bulkAddBoards = (treeIds) => api.post('/boards/bulk', { treeIds });
 export const addBoard = (data) => api.post('/boards', data);
-export const updateBoard = (id, data) => api.put(`/boards/${id}`, data);
-export const updateBoardStatus = (id, status) => api.patch(`/boards/${id}/status`, { status });
-export const updateBoardDates = (id, dates) => api.patch(`/boards/${id}/dates`, dates);
-export const deleteBoard = (id) => api.delete(`/boards/${id}`);
+export const updateBoard = (id, data) => api.put(`/boards/${enc(id)}`, data);
+export const updateBoardStatus = (id, status) =>
+  api.patch(`/boards/${enc(id)}/status`, { status });
+export const updateBoardDates = (id, dates) =>
+  api.patch(`/boards/${enc(id)}/dates`, dates);
+export const deleteBoard = (id) => api.delete(`/boards/${enc(id)}`);
 export const exportBoards = async () => {
   const response = await api.get('/boards/export/csv', { responseType: 'blob' });
   const url = window.URL.createObjectURL(new Blob([response.data], { type: 'text/csv' }));
