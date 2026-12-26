@@ -1696,6 +1696,114 @@ function ChangePassword({ dark = false }) {
   );
 }
 
+/* ── System Connection Status Card ── */
+function SystemStatusCard() {
+  const [health, setHealth] = useState(null);
+  const [error, setError] = useState(null);
+  const [checking, setChecking] = useState(true);
+
+  const apiBase = (import.meta.env.VITE_API_URL || 'http://localhost:5000/api').replace(/\/+$/, '');
+  const backendOrigin = apiBase.replace(/\/api$/, '');
+
+  const checkHealth = () => {
+    setChecking(true);
+    setError(null);
+    fetch(`${backendOrigin}/health`)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
+      .then((data) => setHealth(data))
+      .catch((err) => setError(err.message || 'Unreachable'))
+      .finally(() => setChecking(false));
+  };
+
+  useEffect(() => {
+    checkHealth();
+  }, []);
+
+  const db = health?.database;
+  const dbLabel =
+    db?.type === 'mongodb'
+      ? `MongoDB${db.name ? ` (${db.name})` : ''}`
+      : db?.type === 'mysql'
+      ? 'MySQL'
+      : db?.type === 'pg'
+      ? 'PostgreSQL (Neon)'
+      : 'Unknown';
+
+  const items = [
+    {
+      label: 'Frontend',
+      value: window.location.origin,
+      ok: true,
+      detail: `API: ${apiBase}`,
+    },
+    {
+      label: 'Backend API',
+      value: checking ? 'Checking...' : error ? 'Disconnected' : 'Connected',
+      ok: !checking && !error && health?.status === 'OK',
+      detail: error ? error : `${backendOrigin} (${health?.environment || 'unknown'})`,
+    },
+    {
+      label: 'Database',
+      value: checking ? 'Checking...' : error ? 'Unknown' : dbLabel,
+      ok: !checking && !error && Boolean(db?.connected),
+      detail: db
+        ? db.connected
+          ? `DB_TYPE=${db.type}`
+          : 'Not connected'
+        : 'Waiting for /health response',
+    },
+  ];
+
+  return (
+    <div className="card p-5">
+      <div className="flex items-center justify-between mb-3">
+        <h3 className="font-semibold text-gray-800 dark:text-gray-200 flex items-center gap-2">
+          <span>🔌</span> System Status
+        </h3>
+        <button
+          onClick={checkHealth}
+          disabled={checking}
+          className="text-xs px-2.5 py-1 rounded-md border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-800 disabled:opacity-50"
+        >
+          {checking ? 'Checking...' : 'Refresh'}
+        </button>
+      </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+        {items.map((item) => (
+          <div
+            key={item.label}
+            className="rounded-lg border border-gray-100 dark:border-gray-800 p-3 bg-gray-50/50 dark:bg-gray-900/40"
+          >
+            <div className="flex items-center justify-between mb-1">
+              <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
+                {item.label}
+              </span>
+              <span
+                className={`px-2 py-0.5 text-[10px] font-semibold rounded-full ${
+                  item.ok
+                    ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300'
+                    : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                }`}
+              >
+                {item.ok ? 'Online' : checking ? '...' : 'Check'}
+              </span>
+            </div>
+            <div className="text-sm font-semibold text-gray-900 dark:text-gray-100 truncate">
+              {item.value}
+            </div>
+            <div className="text-xs text-gray-400 mt-0.5 truncate" title={item.detail}>
+              {item.detail}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /* ── Dashboard Overview (No Redundant Quick Actions) ── */
 function DashboardOverview({ trees, speciesList, areas, complaints, onNavigateTab, dark }) {
   const pendingComplaints = complaints.filter(c => c.status === 'Pending').length;
@@ -1756,6 +1864,9 @@ function DashboardOverview({ trees, speciesList, areas, complaints, onNavigateTa
           </div>
         ))}
       </div>
+
+      {/* System Connection Status */}
+      <SystemStatusCard />
 
       {/* Embedded High-Level Visual Statistics */}
       <div>
